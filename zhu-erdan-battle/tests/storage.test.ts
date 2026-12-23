@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  deleteList,
+  exportListsJson,
+  getList,
+  importListsJson,
+  loadLists,
+  loadSettings,
+  saveList,
+} from '../src/core/storage';
+import { DEFAULT_CONFIG, type WordList } from '../src/core/types';
+
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    getItem(key: string) {
+      return m.has(key) ? m.get(key)! : null;
+    },
+    setItem(key: string, value: string) {
+      m.set(String(key), String(value));
+    },
+    removeItem(key: string) {
+      m.delete(String(key));
+    },
+    clear() {
+      m.clear();
+    },
+    key(i: number) {
+      return Array.from(m.keys())[i] || null;
+    },
+    get length() {
+      return m.size;
+    },
+  } as Storage;
+}
+
+function ls(): Storage {
+  return (globalThis as any).localStorage as Storage;
+}
+
+describe('storage', () => {
+  beforeEach(() => {
+    (globalThis as any).localStorage = memoryStorage();
+  });
+
+  afterEach(() => {
+    delete (globalThis as any).localStorage;
+  });
+
+  it('merges missing settings fields with defaults', () => {
+    ls().setItem(
+      'wordarena.settings.v1',
+      JSON.stringify({ muted: true, config: { maxHp: 1000 }, chars: { p1: 'nope', p2: 'volt' } }),
+    );
+    const s = loadSettings();
+    expect(s.muted).toBe(true);
+    expect(s.bgm).toBe(true);
+    expect(s.names).toEqual({ p1: '', p2: '' });
+    expect(s.lastListId).toBeNull();
+    expect(s.config.maxHp).toBe(1000);
+    expect(s.config.timePerQuestion).toBe(DEFAULT_CONFIG.timePerQuestion);
+    expect(s.config.damageLadder).toEqual(DEFAULT_CONFIG.damageLadder);
+    expect(s.config.mode).toBe('en2zh');
+    expect(s.chars).toEqual({ p1: 'blaze', p2: 'volt' });
+  });
+
+  it('round-trips export then import, and remaps conflicting ids', () => {
+    const sample = getList('builtin-jj-elem-all')!;
+    const json = exportListsJson([sample]);
+    const payload = JSON.parse(json);
+    expect(payload.app).toBe('word-arena');
+    expect(payload.version).toBe(1);
+    expect(typeof payload.exportedAt).toBe('number');
+    expect(payload.lists[0].builtin).toBe(false);
+    expect(payload.lists[0].id).toBe('builtin-jj-elem-all');
+
+    const r = importListsJson(json);
+    expect(r.error).toBeNull();
+    expect(r.added).toBe(1);
+    expect(r.skipped).toBe(0);
+    const imported = loadLists().filter((l) => !l.builtin);
+    expect(imported).toHaveLength(1);
+    expect(imported[0].id).not.toBe('builtin-jj-elem-all');
+    expect(imported[0].name).toBe(sample.name);
+    expect(imported[0].words).toEqual(sample.words);
+    expect(imported[0].builtin).toBe(false);
+  });
+
+  it('accepts a raw array and skips invalid lists', () => {
+    const good: WordList = {
+      id: 'user-1',
+      name: '我的表',
+      grade: '小学',
+      unit: '',
+      builtin: true,
+      createdAt: 1,
+      updatedAt: 2,
+      words: [{ en: 'hi', zh: '嗨' }],
+    };
+    const r = importListsJson(
+      JSON.stringify([
+        good,
+        { name: '', words: [{ en: 'a', zh: '一' }] },
+        { name: '坏', words: [{ en: 'a', zh: '' }] },
+        { name: '也坏', words: 'nope' },
+      ]),
+    );
+    expect(r.added).toBe(1);
+    expect(r.skipped).toBe(3);
+    expect(r.error).toBeNull();
+    const got = getList('user-1')!;
+    expect(got.builtin).toBe(false);
+    expect(got.words).toEqual([{ en: 'hi', zh: '嗨' }]);
+  });
+
+  it('returns a chinese error for bad json', () => {
+    const r = importListsJson('{not json');
+    expect(r.added).toBe(0);
+    expect(r.skipped).toBe(0);
+    expect(r.error).toBe('词表数据不是有效的 JSON');
+  });
+
+  it('ignores saving and deleting builtin lists', () => {
+    const before = loadLists().length;
+    saveList(getList('builtin-jj-elem-all')!);
+    deleteList('builtin-jj-elem-all');
+    expect(loadLists().length).toBe(before);
+    expect(getList('builtin-jj-elem-all')!.builtin).toBe(true);
+  });
+
+  it('saves user lists and sorts them by updatedAt desc', () => {
+    saveList({
+      id: 'u-old',
+      name: '旧',
+      grade: '其他',
+      unit: '',
+      builtin: false,
+      createdAt: 1,
+      updatedAt: 1,
+      words: [{ en: 'old', zh: '旧' }],
+    });
+    const raw = JSON.parse(ls().getItem('wordarena.lists.v1') || '[]');
+    raw[0].updatedAt = 1;
+    ls().setItem('wordarena.lists.v1', JSON.stringify(raw));
+    saveList({
+      id: 'u-new',
+      name: '新',
+      grade: '其他',
+      unit: '',
+      builtin: false,
+      createdAt: 1,
+      updatedAt: 1,
+      words: [{ en: 'new', zh: '新' }],
+    });
+    const users = loadLists().filter((l) => !l.builtin);
+    expect(users[0].id).toBe('u-new');
+    expect(users[1].id).toBe('u-old');
+    expect(users[0].updatedAt).toBeGreaterThan(users[1].updatedAt);
+  });
+});

@@ -1,0 +1,455 @@
+/* 词表管理（D2）：舞台 1920×1080 绝对像素。class 一律 ls- 前缀。flex 不用 gap。 */
+
+.ls-root {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.ls-page,
+.ls-col {
+  width: 100%;
+  height: 100%;
+}
+
+.ls-col {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 48px 24px;
+}
+
+.ls-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 100px;
+  margin-bottom: 8px;
+}
+
+.ls-back {
+  margin-right: 28px;
+  min-height: 90px;
+  min-width: 180px;
+  font-size: 36px;
+  padding: 0 44px;
+}
+
+.ls-title {
+  font-family: var(--font-cn);
+  font-weight: 900;
+  font-size: 56px;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.ls-filters {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 96px;
+  margin-bottom: 12px;
+}
+
+.ls-filters .chip,
+.ls-grades .chip {
+  min-height: 90px;
+  min-width: 120px;
+  font-size: 32px;
+  margin-right: 16px;
+}
+
+.ls-filters .chip:last-child,
+.ls-grades .chip:last-child {
+  margin-right: 0;
+}
+
+.ls-chip-lock {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.ls-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ls-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  padding: 6px 8px 16px 4px;
+}
+
+.ls-card {
+  position: relative;
+  min-height: 200px;
+  padding: 28px 28px 22px;
+  cursor: pointer;
+}
+
+.ls-card:active {
+  filter: brightness(1.22);
+}
+
+.ls-card-name {
+  font-family: var(--font-cn);
+  font-weight: 900;
+  font-size: 36px;
+  line-height: 1.25;
+  max-height: 90px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  padding-right: 92px;
+}
+
+.ls-card-meta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.ls-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  margin-right: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  clip-path: var(--clip-cut-sm);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.ls-unit {
+  font-size: 28px;
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.ls-count {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.ls-badge {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  min-height: 40px;
+  padding: 4px 16px;
+  font-size: 28px;
+  font-weight: 900;
+  color: #1a1200;
+  background: var(--gold);
+  clip-path: var(--clip-cut-sm);
+}
+
+.ls-empty {
+  grid-column: 1 / -1;
+  min-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 40px;
+}
+
+.ls-foot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 120px;
+  padding-top: 8px;
+}
+
+.ls-foot .btn {
+  margin-right: 24px;
+}
+
+.ls-foot .btn:last-child {
+  margin-right: 0;
+}
+
+.ls-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 编辑视图 ---------- */
+
+.ls-banner {
+  flex-shrink: 0;
+  min-height: 64px;
+  margin-bottom: 12px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 210, 63, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.35);
+  clip-path: var(--clip-cut-sm);
+}
+
+.ls-fields {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.ls-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 28px;
+  margin-bottom: 8px;
+}
+
+.ls-field-grades {
+  margin-right: 20px;
+}
+
+.ls-label {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text-dim);
+  margin-right: 14px;
+  white-space: nowrap;
+}
+
+.ls-input {
+  height: 90px;
+  font-size: 32px;
+  padding: 0 22px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid var(--line-strong);
+  color: var(--text);
+  outline: none;
+  caret-color: var(--gold);
+}
+
+.ls-input:focus {
+  border-color: var(--gold);
+}
+
+.ls-name {
+  width: 420px;
+}
+
+.ls-unit-input {
+  width: 360px;
+}
+
+.ls-input[readonly] {
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ls-grades {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.ls-hint {
+  flex-shrink: 0;
+  font-size: 28px;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.ls-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.ls-editor-col {
+  position: relative;
+  flex: 1.25;
+  min-width: 0;
+  min-height: 0;
+  margin-right: 24px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ls-textarea {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  padding: 24px 28px;
+  font-size: 32px;
+  line-height: 1.7;
+  color: var(--text);
+  background: transparent;
+  caret-color: var(--gold);
+}
+
+.ls-textarea::placeholder,
+.ls-input::placeholder {
+  color: var(--text-mute);
+}
+
+.ls-textarea-ro {
+  color: var(--text-dim);
+}
+
+.ls-preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 16px;
+  overflow: hidden;
+}
+
+.ls-preview-stats {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ls-stat {
+  font-weight: 900;
+  margin-right: 28px;
+  margin-bottom: 6px;
+  line-height: 1.2;
+}
+
+.ls-stat-ok {
+  font-size: 40px;
+  color: var(--good);
+}
+
+.ls-stat-bad {
+  font-size: 30px;
+  color: var(--bad);
+}
+
+.ls-stat-dup {
+  font-size: 30px;
+  color: var(--gold);
+}
+
+.ls-preview-label {
+  flex-shrink: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-mute);
+  margin-bottom: 8px;
+}
+
+.ls-preview-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+
+.ls-preview-empty {
+  font-size: 28px;
+  color: var(--text-mute);
+  padding: 12px 0;
+}
+
+.ls-word-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 8px 8px;
+  font-size: 28px;
+  line-height: 1.35;
+  border-bottom: 1px solid var(--line);
+}
+
+.ls-en {
+  font-family: var(--font-ui);
+  word-break: break-word;
+}
+
+.ls-zh {
+  font-family: var(--font-cn);
+  color: var(--text-dim);
+  word-break: break-word;
+}
+
+.ls-err-list {
+  flex-shrink: 0;
+  max-height: 160px;
+  overflow: auto;
+  margin-top: 4px;
+}
+
+.ls-err-item {
+  font-size: 28px;
+  line-height: 1.4;
+  color: var(--bad);
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-battle-warn {
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding: 10px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1.35;
+}
+
+.ls-scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.ls-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+}
+
+.ls-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

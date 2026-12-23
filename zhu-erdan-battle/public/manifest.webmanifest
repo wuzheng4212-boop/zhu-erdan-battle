@@ -1,0 +1,18 @@
+{
+  "name": "朱二蛋大作战",
+  "short_name": "朱二蛋大作战",
+  "description": "单人打怪闯关 + 双人单词擂台，内置冀教版小学与初中词库",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0e1430",
+  "theme_color": "#0e1430",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

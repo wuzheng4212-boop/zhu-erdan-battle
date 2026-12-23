@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { QuestionDeck } from '../src/core/questions';
+import { mulberry32 } from '../src/core/rng';
+import type { WordEntry } from '../src/core/types';
+
+const WORDS: WordEntry[] = [
+  { en: 'cat', zh: '猫' },
+  { en: 'dog', zh: '狗' },
+  { en: 'bird', zh: '鸟' },
+  { en: 'fish', zh: '鱼' },
+  { en: 'horse', zh: '马' },
+  { en: 'sheep', zh: '羊' },
+  { en: 'cow', zh: '牛' },
+  { en: 'pig', zh: '猪' },
+];
+
+describe('QuestionDeck', () => {
+  it('builds 4 unique options with the answer at answerIndex', () => {
+    const deck = new QuestionDeck(WORDS, 'en2zh', mulberry32(1));
+    const q = deck.next(undefined, 1);
+    expect(q.options).toHaveLength(4);
+    expect(new Set(q.options).size).toBe(4);
+    expect(q.options[q.answerIndex]).toBe(q.word.zh);
+    expect(q.prompt).toBe(q.word.en);
+    expect(q.mode).toBe('en2zh');
+    expect(q.id).toBe(1);
+  });
+
+  it('uses chinese prompt for zh2en', () => {
+    const deck = new QuestionDeck(WORDS, 'zh2en', mulberry32(2));
+    const q = deck.next(undefined, 7);
+    expect(q.mode).toBe('zh2en');
+    expect(q.prompt).toBe(q.word.zh);
+    expect(/[\u4e00-\u9fff]/.test(q.prompt)).toBe(true);
+    expect(q.options[q.answerIndex].toLowerCase()).toBe(q.word.en.toLowerCase());
+    expect(new Set(q.options.map((o) => o.toLowerCase())).size).toBe(4);
+  });
+
+  it('does not repeat a word within one round', () => {
+    const deck = new QuestionDeck(WORDS, 'en2zh', mulberry32(3));
+    const ens: string[] = [];
+    for (let i = 0; i < WORDS.length; i++) {
+      ens.push(deck.next(undefined, i + 1).word.en);
+    }
+    expect(new Set(ens).size).toBe(WORDS.length);
+  });
+
+  it('avoids the opponent word when others exist', () => {
+    const deck = new QuestionDeck(WORDS, 'en2zh', mulberry32(4));
+    for (let i = 0; i < 20; i++) {
+      const q = deck.next('cat', i + 1);
+      expect(q.word.en).not.toBe('cat');
+    }
+  });
+
+  it('throws when the list is too small', () => {
+    expect(() => new QuestionDeck(WORDS.slice(0, 3), 'en2zh', mulberry32(1))).toThrow(
+      '至少要 4 个不同的词才能出 4 选 1',
+    );
+  });
+
+  it('reshuffle first card differs from last of previous round', () => {
+    const deck = new QuestionDeck(WORDS, 'en2zh', mulberry32(9));
+    let last = '';
+    for (let i = 0; i < WORDS.length; i++) {
+      last = deck.next(undefined, i + 1).word.en;
+    }
+    const firstNext = deck.next(undefined, 99).word.en;
+    expect(firstNext).not.toBe(last);
+  });
+});

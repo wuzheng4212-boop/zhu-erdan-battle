@@ -1,0 +1,5 @@
+node_modules/
+source_repos/
+*.zip
+.DS_Store
+Thumbs.db

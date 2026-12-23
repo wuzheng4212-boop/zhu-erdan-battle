@@ -1,0 +1,55 @@
+// 小工具（主控维护）：创建元素、绑定点击。界面代码统一用这里的 h() 和 onTap()。
+
+type Attrs = Record<string, any> | null | undefined;
+type Child = Node | string | number | null | undefined | false | Child[];
+
+/** h('div', { class: 'a b', style: { color: 'red' }, dataset: { id: '1' }, onClick: fn }, '文字', h('span')) */
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const k of Object.keys(attrs)) {
+      const v = attrs[k];
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k in el && typeof v !== 'string') (el as any)[k] = v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el: Node, children: Child[]) {
+  for (const c of children) {
+    if (c === null || c === undefined || c === false) continue;
+    if (Array.isArray(c)) append(el, c);
+    else el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+  }
+}
+
+/**
+ * 触屏友好的点击：pointerdown 立刻响应（大屏上 click 有延迟，两人同时点也互不影响）。
+ * 同一元素 250ms 内重复触发会被忽略（防抖，避免一次点击触发两次）。
+ * 返回解绑函数。
+ */
+export function onTap(el: HTMLElement, handler: (e: PointerEvent) => void): () => void {
+  let last = 0;
+  const fn = (e: PointerEvent) => {
+    if (e.button !== undefined && e.button > 0) return;
+    const t = performance.now();
+    if (t - last < 250) return;
+    last = t;
+    handler(e);
+  };
+  el.addEventListener('pointerdown', fn);
+  return () => el.removeEventListener('pointerdown', fn);
+}
+
+/** 生成一个短 id */
+export function uid(prefix = ''): string {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}

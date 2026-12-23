@@ -1,0 +1,365 @@
+import type { MountFn } from '../../app';
+import { CHARACTERS, CHARACTER_IDS } from '../../characters';
+import { loadLists } from '../../core/storage';
+import type {
+  BattleParams,
+  CharacterId,
+  PlayerId,
+  QuestionMode,
+  WordList,
+} from '../../core/types';
+import { validateForBattle } from '../../core/wordlist';
+import { h, onTap } from '../common/dom';
+
+type GradeFilter = 'all' | '小学' | '初中' | 'mine';
+
+const MODE_ITEMS: { value: QuestionMode; label: string }[] = [
+  { value: 'en2zh', label: '看英文选中文' },
+  { value: 'zh2en', label: '看中文选英文' },
+  { value: 'mixed', label: '混合' },
+];
+
+const HP_ITEMS: { value: number; label: string }[] = [
+  { value: 1200, label: '短局' },
+  { value: 2000, label: '标准' },
+  { value: 3000, label: '长局' },
+];
+
+const TIME_ITEMS: { value: number; label: string }[] = [
+  { value: 5, label: '5 秒' },
+  { value: 8, label: '8 秒' },
+  { value: 10, label: '10 秒' },
+  { value: 15, label: '15 秒' },
+  { value: 0, label: '不限时' },
+];
+
+const FILTER_ITEMS: { value: GradeFilter; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: '小学', label: '小学' },
+  { value: '初中', label: '初中' },
+  { value: 'mine', label: '我的' },
+];
+
+function matchFilter(list: WordList, filter: GradeFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'mine') return !list.builtin;
+  return list.grade === filter;
+}
+
+export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' | 'battle' }) => {
+  const target: 'rush' | 'battle' = setupParams?.target === 'rush' ? 'rush' : 'battle';
+  root.classList.add('bg-stripes', 'sc-setup');
+
+  const lists = loadLists();
+  let filter: GradeFilter = 'all';
+  let selectedId: string | null = ctx.settings.lastListId;
+  let found = false;
+  for (let i = 0; i < lists.length; i++) {
+    if (lists[i].id === selectedId) found = true;
+  }
+  if (!found) selectedId = lists.length ? lists[0].id : null;
+
+  let mode: QuestionMode = ctx.settings.config.mode;
+  let maxHp = ctx.settings.config.maxHp;
+  if (!HP_ITEMS.some((it) => it.value === maxHp)) maxHp = 2000; // 旧版存的血量档位，落到「标准」
+  let timePerQuestion = ctx.settings.config.timePerQuestion;
+  let p1Char: CharacterId = ctx.settings.chars.p1;
+  let p2Char: CharacterId = ctx.settings.chars.p2;
+  let nameP1 = ctx.settings.names.p1 || '';
+  let nameP2 = ctx.settings.names.p2 || '';
+
+  let toastTimer = 0;
+
+  const persist = () => {
+    ctx.updateSettings({
+      lastListId: selectedId,
+      chars: { p1: p1Char, p2: p2Char },
+      names: { p1: nameP1, p2: nameP2 },
+      config: {
+        ...ctx.settings.config,
+        mode: mode,
+        maxHp: maxHp,
+        timePerQuestion: timePerQuestion,
+      },
+    });
+  };
+  persist();
+
+  const showToast = (msg: string) => {
+    const old = root.querySelector('.toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const t = h('div', { class: 'toast' }, msg);
+    root.appendChild(t);
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      if (t.parentNode) t.parentNode.removeChild(t);
+      toastTimer = 0;
+    }, 2400);
+  };
+
+  const tap = () => ctx.audio.play('tap');
+
+  const grid = h('div', { class: 'sc-list-grid' });
+
+  const renderGrid = () => {
+    grid.innerHTML = '';
+    if (!lists.length) {
+      const addBtn = h('button', { class: 'btn btn-primary btn-sm', type: 'button' }, '去添加词表');
+      onTap(addBtn, () => {
+        tap();
+        ctx.go('lists');
+      });
+      grid.appendChild(
+        h('div', { class: 'sc-empty' },
+          h('div', { class: 'sc-empty-msg cn-strong' }, '还没有词表'),
+          h('div', { class: 'sc-empty-sub dim' }, '先加一份，才能开战'),
+          addBtn,
+        ),
+      );
+      return;
+    }
+    const shown: WordList[] = [];
+    for (let i = 0; i < lists.length; i++) {
+      if (matchFilter(lists[i], filter)) shown.push(lists[i]);
+    }
+    if (!shown.length) {
+      grid.appendChild(h('div', { class: 'sc-empty-msg' }, '这个分类还没有词表'));
+      return;
+    }
+    for (let i = 0; i < shown.length; i++) {
+      (function (list: WordList) {
+        const on = list.id === selectedId;
+        const card = h('div', { class: 'sc-list-card' + (on ? ' on' : '') },
+          h('div', { class: 'sc-list-name cn-strong' }, list.name),
+          h('div', { class: 'sc-list-meta' },
+            h('span', { class: 'sc-tag' }, list.grade),
+            list.unit ? h('span', { class: 'sc-list-unit' }, list.unit) : null,
+            h('span', { class: 'sc-list-count' }, list.words.length + ' 词'),
+          ),
+        );
+        onTap(card, () => {
+          tap();
+          selectedId = list.id;
+          persist();
+          renderGrid();
+        });
+        grid.appendChild(card);
+      })(shown[i]);
+    }
+  };
+
+  const filterRow = h('div', { class: 'sc-chip-row' });
+  const filterChips: HTMLElement[] = [];
+  for (let i = 0; i < FILTER_ITEMS.length; i++) {
+    (function (item) {
+      const chip = h('div', { class: 'chip' + (filter === item.value ? ' on' : '') }, item.label);
+      onTap(chip, () => {
+        tap();
+        filter = item.value;
+        for (let j = 0; j < FILTER_ITEMS.length; j++) {
+          filterChips[j].className = 'chip' + (FILTER_ITEMS[j].value === filter ? ' on' : '');
+        }
+        renderGrid();
+      });
+      filterChips.push(chip);
+      filterRow.appendChild(chip);
+    })(FILTER_ITEMS[i]);
+  }
+
+  const manageBtn = h('button', { class: 'btn btn-ghost btn-sm sc-manage-btn', type: 'button' }, '管理词表');
+  onTap(manageBtn, () => {
+    tap();
+    ctx.go('lists');
+  });
+
+  const left = h('div', { class: 'panel sc-setup-left' },
+    h('div', { class: 'sc-setup-head' },
+      h('div', { class: 'panel-title' }, 'WORD LIST'),
+      h('div', { class: 'sc-setup-h1 cn-strong' }, '选词表'),
+      manageBtn,
+    ),
+    filterRow,
+    grid,
+  );
+
+  function chipRow<T extends string | number>(
+    items: { value: T; label: string }[],
+    get: () => T,
+    set: (v: T) => void,
+  ): HTMLElement {
+    const row = h('div', { class: 'sc-chip-row' });
+    const nodes: HTMLElement[] = [];
+    for (let i = 0; i < items.length; i++) {
+      (function (item) {
+        const chip = h('div', { class: 'chip' + (get() === item.value ? ' on' : '') }, item.label);
+        onTap(chip, () => {
+          tap();
+          set(item.value);
+          persist();
+          for (let j = 0; j < items.length; j++) {
+            nodes[j].className = 'chip' + (items[j].value === get() ? ' on' : '');
+          }
+        });
+        nodes.push(chip);
+        row.appendChild(chip);
+      })(items[i]);
+    }
+    return row;
+  }
+
+  function charRow(player: PlayerId, get: () => CharacterId, set: (id: CharacterId) => void): HTMLElement {
+    const row = h('div', { class: 'sc-char-row' });
+    const cards: HTMLElement[] = [];
+    const paint = () => {
+      for (let i = 0; i < CHARACTER_IDS.length; i++) {
+        const id = CHARACTER_IDS[i];
+        const on = get() === id;
+        cards[i].className = 'sc-char-card' + (on ? ' on' : '');
+        const ch = CHARACTERS[id];
+        // 卡片有 clip-path，外发光会被裁掉，所以选中态用内描边 + 主色底
+        cards[i].style.boxShadow = on ? 'inset 0 0 0 5px ' + ch.color : 'inset 0 0 0 2px var(--line)';
+        cards[i].style.background = on
+          ? 'linear-gradient(180deg, ' + ch.color + '55 0%, ' + ch.color + '18 100%)'
+          : '';
+        cards[i].style.opacity = on ? '1' : '0.72';
+      }
+    };
+    for (let i = 0; i < CHARACTER_IDS.length; i++) {
+      (function (id: CharacterId) {
+        const ch = CHARACTERS[id];
+        const img = h('img', { src: ch.idle, alt: ch.nameZh, draggable: 'false' });
+        const card = h('div', { class: 'sc-char-card' },
+          h('div', { class: 'sc-char-bust' }, img),
+          h('div', { class: 'sc-char-label' },
+            h('span', { class: 'sc-char-zh cn-strong' }, ch.nameZh),
+            h('span', { class: 'sc-char-en display' }, ch.nameEn),
+          ),
+        );
+        onTap(card, () => {
+          tap();
+          set(id);
+          persist();
+          paint();
+        });
+        cards.push(card);
+        row.appendChild(card);
+      })(CHARACTER_IDS[i]);
+    }
+    paint();
+    return row;
+  }
+
+  const name1 = h('input', {
+    class: 'sc-name-input',
+    maxlength: 8,
+    placeholder: 'P1（可不填）',
+    value: nameP1,
+    onInput: (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      let v = el.value;
+      if (v.length > 8) {
+        v = v.slice(0, 8);
+        el.value = v;
+      }
+      nameP1 = v;
+      persist();
+    },
+  }) as HTMLInputElement;
+
+  const name2 = h('input', {
+    class: 'sc-name-input',
+    maxlength: 8,
+    placeholder: 'P2（可不填）',
+    value: nameP2,
+    onInput: (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      let v = el.value;
+      if (v.length > 8) {
+        v = v.slice(0, 8);
+        el.value = v;
+      }
+      nameP2 = v;
+      persist();
+    },
+  }) as HTMLInputElement;
+
+  const right = h('div', { class: 'panel sc-setup-right' },
+    h('div', { class: 'sc-sec' },
+      h('div', { class: 'sc-sec-title cn-strong' }, '题型'),
+      chipRow(MODE_ITEMS, () => mode, (v) => { mode = v; }),
+    ),
+    h('div', { class: 'sc-sec' },
+      h('div', { class: 'sc-sec-title cn-strong' }, '对局长度'),
+      chipRow(HP_ITEMS, () => maxHp, (v) => { maxHp = v; }),
+    ),
+    h('div', { class: 'sc-sec' },
+      h('div', { class: 'sc-sec-title cn-strong' }, '每题时间'),
+      chipRow(TIME_ITEMS, () => timePerQuestion, (v) => { timePerQuestion = v; }),
+    ),
+    h('div', { class: 'sc-sec' },
+      h('div', { class: 'sc-sec-title cn-strong' }, '选角色'),
+      h('div', { class: 'sc-player-lab sc-p1' }, 'P1'),
+      charRow('p1', () => p1Char, (id) => { p1Char = id; }),
+      h('div', { class: 'sc-player-lab sc-p2' }, 'P2'),
+      charRow('p2', () => p2Char, (id) => { p2Char = id; }),
+    ),
+    h('div', { class: 'sc-sec sc-sec-names' },
+      h('div', { class: 'sc-sec-title cn-strong' }, '玩家名字'),
+      h('div', { class: 'sc-name-row' },
+        h('div', { class: 'sc-name-col' }, name1),
+        h('div', { class: 'sc-name-col' }, name2),
+      ),
+    ),
+  );
+
+  const backBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, '返回');
+  const fightBtn = h('button', { class: 'btn btn-primary sc-fight-btn', type: 'button' }, target === 'rush' ? '开始闯关！' : '开战！');
+  onTap(backBtn, () => {
+    tap();
+    ctx.go('home');
+  });
+  onTap(fightBtn, () => {
+    tap();
+    let picked: WordList | null = null;
+    for (let i = 0; i < lists.length; i++) {
+      if (lists[i].id === selectedId) picked = lists[i];
+    }
+    if (!picked) {
+      showToast('请先选一份词表');
+      return;
+    }
+    const reason = validateForBattle(picked.words);
+    if (reason) {
+      showToast(reason);
+      return;
+    }
+    const config = {
+      ...ctx.settings.config,
+      mode: mode,
+      maxHp: maxHp,
+      timePerQuestion: timePerQuestion,
+    };
+    persist();
+    const params: BattleParams = {
+      listId: picked.id,
+      listName: picked.name,
+      words: picked.words,
+      config: config,
+      chars: { p1: p1Char, p2: p2Char },
+      names: { p1: nameP1, p2: nameP2 },
+    };
+    ctx.go(target, params);
+  });
+
+  renderGrid();
+
+  root.appendChild(left);
+  root.appendChild(right);
+  root.appendChild(
+    h('div', { class: 'sc-setup-foot' }, backBtn, fightBtn),
+  );
+
+  return () => {
+    if (toastTimer) window.clearTimeout(toastTimer);
+  };
+};
