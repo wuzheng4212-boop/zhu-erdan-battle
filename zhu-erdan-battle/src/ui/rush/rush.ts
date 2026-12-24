@@ -15,23 +15,23 @@ interface MonsterWave {
 }
 
 const WAVES: MonsterWave[] = [
+  { name: '小方块怪', emoji: '👾', isBoss: false, maxHp: 100, shields: 0 },
   { name: '迷糊史莱姆', emoji: '🟢', isBoss: false, maxHp: 100, shields: 0 },
   { name: '贪睡小蝙蝠', emoji: '🦇', isBoss: false, maxHp: 100, shields: 0 },
   { name: '顽皮哥布林', emoji: '👺', isBoss: false, maxHp: 100, shields: 0 },
   { name: '暗影野狼', emoji: '🐺', isBoss: false, maxHp: 100, shields: 0 },
   { name: '骷髅斥候', emoji: '💀', isBoss: false, maxHp: 100, shields: 0 },
-  { name: '熔岩甲虫', emoji: '🐞', isBoss: false, maxHp: 100, shields: 0 },
   { name: '寒冰幽灵', emoji: '👻', isBoss: false, maxHp: 100, shields: 0 },
   { name: '沙漠蝎卫', emoji: '🦂', isBoss: false, maxHp: 100, shields: 0 },
   { name: '石像守卫', emoji: '🗿', isBoss: false, maxHp: 100, shields: 0 },
   { name: '雷电狮鹫', emoji: '🦅', isBoss: false, maxHp: 100, shields: 0 },
   { name: '深渊巨章', emoji: '🐙', isBoss: false, maxHp: 100, shields: 0 },
   { name: '黑曜魔像', emoji: '🤖', isBoss: false, maxHp: 100, shields: 0 },
-  { name: '词汇魔王 · 护盾形态', emoji: '👹', isBoss: true, maxHp: 300, shields: 3 },
+  { name: '词汇魔王 · Boss', emoji: '👹', isBoss: true, maxHp: 300, shields: 3 },
 ];
 
 export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
-  root.classList.add('bg-stripes', 'sc-rush');
+  root.classList.add('sc-rush');
 
   const params: BattleParams = rawParams || {
     listId: 'demo',
@@ -68,7 +68,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   const startedAt = Date.now();
   const missedWords: WordEntry[] = [];
   const missedKeys = new Set<string>();
-  let reviewQueue: WordEntry[] = [];
+  const reviewQueue: WordEntry[] = [];
 
   const timeLimitSec = params.config.timePerQuestion > 0 ? params.config.timePerQuestion : 0;
   let questionDeadline = 0;
@@ -78,9 +78,8 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   // Top bar
   const heartsEl = h('div', { class: 'rush-hearts' });
   const stageEl = h('div', { class: 'rush-stage-pill' });
-  const comboEl = h('div', { class: 'rush-combo-pill' });
   const scoreEl = h('div', { class: 'rush-score-pill' });
-  const quitBtn = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, '退出');
+  const quitBtn = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, '切换模式');
   onTap(quitBtn, () => {
     ctx.audio.play('tap');
     ctx.go('home');
@@ -94,27 +93,26 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       ),
       h('div', { class: 'rush-top-right' },
         stageEl,
-        comboEl,
         scoreEl,
         quitBtn,
       ),
     ),
   );
 
-  // Arena
+  // 跑酷森林大舞台
   const heroImg = h('img', {
     class: 'rush-hero-img',
     src: hero.idle,
     alt: heroName,
     draggable: 'false',
   });
-  heroImg.style.filter = 'drop-shadow(0 0 22px ' + hero.glow + ')';
+  heroImg.style.filter = 'drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35))';
   const heroBox = h('div', { class: 'rush-actor rush-hero' },
     heroImg,
     h('div', { class: 'rush-actor-name' }, heroName),
   );
 
-  const monsterSprite = h('div', { class: 'rush-monster-sprite' }, '🟢');
+  const monsterSprite = h('div', { class: 'rush-monster-sprite' }, '👾');
   const monsterShieldsEl = h('div', { class: 'rush-shields' });
   const monsterHpFill = h('div', { class: 'rush-hp-fill' });
   const monsterNameEl = h('div', { class: 'rush-actor-name' }, '');
@@ -125,27 +123,43 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     monsterNameEl,
   );
 
+  const comboBurstEl = h('div', { class: 'rush-combo-burst' }, '');
+
   const arenaEl = h('div', { class: 'rush-arena' },
+    h('div', { class: 'rush-clouds' }, '☁️ ☁️ ☁️ ☁️ ☁️ ☁️'),
+    h('div', { class: 'rush-mountains' }),
+    h('div', { class: 'rush-trees' }, '🌲 🌳 🌲 🌳 🌲 🌳 🌲 🌳'),
     h('div', { class: 'rush-ground' }),
     heroBox,
     monsterBox,
+    comboBurstEl,
   );
   root.appendChild(arenaEl);
 
-  // Quiz
+  // 中间格子进度条
+  const progressStrip = h('div', { class: 'rush-progress-strip' });
+  root.appendChild(progressStrip);
+
+  // 底部答题区：左词卡 + 右四选一
   const timerFill = h('div', { class: 'rush-timer-fill' });
   const promptEl = h('div', { class: 'rush-prompt-text' }, '');
-  const speakBtn = h('button', { class: 'rush-speak-btn', type: 'button', title: '朗读单词' }, '🔊 朗读');
-  onTap(speakBtn, () => {
+  const wordCard = h('button', { class: 'rush-word-card', type: 'button', title: '点击朗读单词' },
+    promptEl,
+    h('div', { class: 'rush-speak-hint' }, '(( 🔊 点此发音 ))'),
+  );
+  onTap(wordCard, () => {
     speakWord(currentQ.word.en, ctx.settings.muted);
   });
+
   const optionsEl = h('div', { class: 'rush-options' });
 
   root.appendChild(
     h('div', { class: 'rush-quiz' },
       h('div', { class: 'rush-timer-bar' }, timerFill),
-      h('div', { class: 'rush-prompt-row' }, promptEl, speakBtn),
-      optionsEl,
+      h('div', { class: 'rush-deck-row' },
+        wordCard,
+        optionsEl,
+      ),
     ),
   );
 
@@ -169,8 +183,8 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     stageEl.textContent = wave.isBoss
       ? '最终 BOSS 战'
       : `第 ${waveIndex + 1} / ${WAVES.length} 关`;
-    comboEl.textContent = combo > 0 ? `连击 x${combo}` : '准备出招';
     scoreEl.textContent = `${score} 分`;
+    comboBurstEl.textContent = combo >= 2 ? `x${combo}` : '';
 
     monsterSprite.textContent = wave.emoji;
     monsterNameEl.textContent = wave.name;
@@ -183,6 +197,22 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       monsterHpFill.style.width = Math.max(0, Math.round((bossHp / wave.maxHp) * 100)) + '%';
     } else {
       monsterHpFill.style.width = '100%';
+    }
+
+    progressStrip.innerHTML = '';
+    for (let i = 0; i < WAVES.length; i++) {
+      const cls = ['rush-prog-cell'];
+      let txt = String(i + 1);
+      if (i < waveIndex) {
+        cls.push('is-done');
+        txt = '✓';
+      } else if (i === waveIndex) {
+        cls.push('is-current');
+      } else if (WAVES[i].isBoss) {
+        cls.push('is-boss');
+        txt = '👹';
+      }
+      progressStrip.appendChild(h('div', { class: cls.join(' ') }, txt));
     }
   };
 
@@ -236,7 +266,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       ctx.audio.play('tap');
       ctx.go('rush', params);
     });
-    const homeBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, '返回首页');
+    const homeBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, '切换模式');
     onTap(homeBtn, () => {
       ctx.audio.play('tap');
       ctx.go('home');
@@ -328,9 +358,6 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       } else {
         monsterHpFill.style.width = '0%';
         waveIndex += 1;
-        if (waveIndex >= WAVES.length - 1 && reviewQueue.length > 0) {
-          // Boss 前先把本局错词放进复习队列
-        }
       }
     } else {
       combo = 0;
@@ -361,7 +388,6 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   const loadNextQuestion = () => {
     if (finished) return;
     locked = false;
-    // 在进入 Boss 关且有错词待巩固时优先出错词
     const wave = WAVES[Math.min(waveIndex, WAVES.length - 1)];
     if (wave.isBoss && reviewQueue.length > 0 && params.words.length >= 4) {
       const reviewWord = reviewQueue.shift()!;
