@@ -1,6 +1,7 @@
 import type { MountFn } from '../../app';
 import { CHARACTERS } from '../../characters';
 import { speakWord } from '../../audio/speech';
+import { recordMistake } from '../../core/mistakes';
 import { QuestionDeck } from '../../core/questions';
 import { mulberry32 } from '../../core/rng';
 import type { BattleParams, WordEntry } from '../../core/types';
@@ -373,6 +374,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
         missedWords.push(currentQ.word);
         reviewQueue.push(currentQ.word);
       }
+      recordMistake('rush', currentQ.word.en, currentQ.word.zh);
       renderHud();
       if (lives <= 0) {
         nextHandle = window.setTimeout(() => showResult(false), 680);

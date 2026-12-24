@@ -64,16 +64,16 @@
 
 .sc-home-center {
   position: absolute;
-  left: 510px;
-  top: 120px;
-  width: 900px;
+  left: 440px;
+  top: 48px;
+  width: 1040px;
   z-index: 3;
   text-align: center;
 }
 
 .sc-logo-zh {
   position: relative;
-  height: 186px;
+  height: 148px;
 }
 .sc-logo-shadow,
 .sc-logo-fill {
@@ -120,16 +120,20 @@
 }
 
 .sc-home-actions {
-  margin-top: 26px;
+  margin-top: 22px;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-direction: row;
+  justify-content: center;
+  gap: 20px;
+}
+.sc-home-subbtn {
+  min-width: 320px;
 }
 .sc-mode-grid {
-  margin-top: 42px;
+  margin-top: 24px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 28px;
+  gap: 18px;
   width: 100%;
 }
 .sc-mode-card {
@@ -137,10 +141,10 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  padding: 28px 30px;
-  border-radius: 24px;
+  padding: 20px 24px;
+  border-radius: 22px;
   border: 2px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.9);
   color: #ffffff;
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
@@ -149,48 +153,64 @@
   transform: scale(0.97);
 }
 .sc-mode-rush {
-  border-color: rgba(56, 189, 248, 0.6);
-  box-shadow: 0 12px 32px rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 10px 26px rgba(14, 165, 233, 0.2);
 }
 .sc-mode-arena {
-  border-color: rgba(250, 204, 21, 0.6);
-  box-shadow: 0 12px 32px rgba(234, 179, 8, 0.22);
+  border-color: rgba(250, 204, 21, 0.65);
+  box-shadow: 0 10px 26px rgba(234, 179, 8, 0.2);
+}
+.sc-mode-duo {
+  border-color: rgba(88, 204, 2, 0.65);
+  box-shadow: 0 10px 26px rgba(88, 204, 2, 0.2);
+}
+.sc-mode-classic {
+  border-color: rgba(168, 85, 247, 0.65);
+  box-shadow: 0 10px 26px rgba(168, 85, 247, 0.2);
 }
 .sc-mode-badge {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-  padding: 4px 14px;
+  padding: 3px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   color: #bae6fd;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .sc-mode-arena .sc-mode-badge {
   color: #fef08a;
 }
+.sc-mode-duo .sc-mode-badge {
+  color: #bbf7d0;
+}
+.sc-mode-classic .sc-mode-badge {
+  color: #e9d5ff;
+}
 .sc-mode-title {
-  font-size: 38px;
+  font-size: 32px;
   font-weight: 900;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .sc-mode-desc {
-  font-size: 22px;
-  line-height: 1.45;
+  font-size: 20px;
+  line-height: 1.35;
   color: #cbd5e1;
-  min-height: 64px;
+  min-height: 48px;
 }
 .sc-mode-go {
-  margin-top: 16px;
-  font-size: 26px;
+  margin-top: 10px;
+  font-size: 22px;
   font-weight: 800;
   color: #38bdf8;
 }
 .sc-mode-arena .sc-mode-go {
   color: #fde047;
 }
-.sc-home-lists {
-  min-width: 620px;
-  margin-top: 0;
+.sc-mode-duo .sc-mode-go {
+  color: #86efac;
+}
+.sc-mode-classic .sc-mode-go {
+  color: #d8b4fe;
 }
 
 .sc-home-char {

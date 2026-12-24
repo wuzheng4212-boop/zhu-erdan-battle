@@ -9,8 +9,10 @@ import { mountLists } from './ui/screens/lists';
 import { mountResult } from './ui/screens/result';
 import { mountBattle } from './ui/battle/battle';
 import { mountRush } from './ui/rush/rush';
+import { mountDuolingo } from './ui/duolingo/duolingo';
+import { mountMistakes } from './ui/screens/mistakes';
 
-export type ScreenName = 'home' | 'setup' | 'battle' | 'rush' | 'result' | 'lists';
+export type ScreenName = 'home' | 'setup' | 'battle' | 'rush' | 'duolingo' | 'mistakes' | 'result' | 'lists';
 
 export interface AppContext {
   /** 切换界面。params 的类型见各界面说明（battle: BattleParams，result: ResultParams，其余无参数）。 */
@@ -33,6 +35,8 @@ const SCREENS: Record<ScreenName, MountFn> = {
   result: mountResult,
   battle: mountBattle,
   rush: mountRush,
+  duolingo: mountDuolingo,
+  mistakes: mountMistakes,
 };
 
 export const STAGE_W = 1920;
