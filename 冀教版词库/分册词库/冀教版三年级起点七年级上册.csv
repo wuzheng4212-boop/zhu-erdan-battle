@@ -116,7 +116,7 @@ laugh,n. 笑；引人发笑的事或人；vi. 笑；vt. 以笑表示；使…笑
 Jim,n. 吉姆（人名）
 stomachache,n. 腹痛，肚子痛；胃痛
 better,n. 长辈；较好者；打赌的人（等于bettor）；adj. 较好的；vt. 改善；胜过；adv. 更好的；更多的；较大程度地；vi. 变得较好
-Dr.,abbr. （书写形式）医生；（用于街道名）路；n. 【摄】动态范围
+Dr,abbr. （书写形式）医生；（用于街道名）路；n. 【摄】动态范围
 doctor,vt. 修理；篡改，伪造；为…治病；授以博士学位；n. 医生；博士；vi. 就医；行医
 matter,n. 物质；事件；vi. 有关系；要紧
 headache,n. 头痛；麻烦；令人头痛之事
@@ -179,7 +179,7 @@ sandwich,n. 三明治；夹心面包；vt. 夹入；挤进；把...做成三明�
 takeout,n. 外卖；（桥牌中）示意搭档改叫的叫牌；adj. 外卖的，供顾客带出外吃的
 tip,n. 小费；尖端；小建议，小窍门；轻拍；vt. 给小费；倾斜；翻倒；装顶端；vi. 给小费；翻倒；倾覆
 only,adv. 只，仅仅；不料；adj. 唯一的，仅有的；最合适的；conj. 但是；不过；可是
-P.S.,"n. 又及, 跋, 附录, 再者, 附言, (英)结束语"
+PS,"n. 又及, 跋, 附录, 再者, 附言, (英)结束语"
 postscript,n. 附言；又及
 member,n. 成员；会员；议员
 son,n. 儿子；孩子（对年轻人的称呼）；男性后裔
@@ -300,7 +300,6 @@ February,n. 二月
 third,num. 第三；三分之一；adj. 第三的；三分之一的
 fourth,num. 第四；n. 第四，月的第四日；四分之一；adj. 第四的，第四个的；四分之一的
 fifth,num. 第五；n. 第五；五分之一；adj. 第五的；五分之一的
-May,n. 五月
 sixth,n. 月的第六日，（与the连用的）第六个；六分之一；adj. （与 the 连用）第六的，第六个的；六分之一的
 August,n. 八月
 September,n. 九月
@@ -337,7 +336,7 @@ country,n. 国家，国土；国民；乡下，农村；乡村；故乡；adj. �
 New Zealand,n. 新西兰；纽西兰；奥克兰；区新西兰
 grandparent,n. 祖父母；祖父或祖母；外祖父母；外祖父或外祖母
 southeast,n. 东南；东南地区；adj. 东南的；来自东南的；adv. 来自东南
-U.S.,美国；美国
+US,美国；美国
 United States,n. 美国；美利坚合众国；国家；美国号
 soon,adv. 快；不久，一会儿；立刻；宁愿
 invite,n. 邀请；vt. 邀请，招待；招致
@@ -347,7 +346,7 @@ Sydney,n. 悉尼（澳大利亚港市）
 John,n. 厕所
 London,n. 伦敦
 capital,n. 首都，省会；资金；大写字母；资本家；adj. 首都的；重要的；大写的
-U.K.,"英国, 联合王国；英国"
+UK,"英国, 联合王国；英国"
 United Kingdom,n. 英国；联合王国；大英联合王国；大不列颠联合王国
 Mike,"n. 扩音器，麦克风；话筒；休息, 游手好闲；vi. 使用扩音器；偷懒, 游手好闲；vt. 用扩音器传送；用窃听器窃听"
 Washington,n. 华盛顿（美国州名，美国城市名，美国第一任总统，姓氏）
@@ -383,43 +382,43 @@ Sydney Opera House,n. 悉尼歌剧院；雪梨歌剧院；澳大利亚悉尼歌�
 Singapore,n. 新加坡
 Africa,n. 非洲
 South Africa,n. 南非；位于非洲南部；南非共和国；南非地区；南非共和国大使馆
-be from ...,na. 从…来；生在(某处)
-What's your name?,你叫什么名字；你叫什麽名字；你的名字是什么
-My name is ...,我叫；我的名字是；我的名字叫
-I'm ...,na. 'im = him
-How are you?,你身体好吗？
-I'm fine. And you?,无
-"Nice to meet you, too.",无
-Good morning.,int. （上午见面时用语，非正式场合常说 Morning）早上好
+be from,na. 从…来；生在(某处)
+What's your name,你叫什么名字；你叫什麽名字；你的名字是什么
+My name is,我叫；我的名字是；我的名字叫
+I'm,na. 'im = him
+How are you,你身体好吗？
+I'm fine And you,无
+Nice to meet you too,无
+Good morning,int. （上午见面时用语，非正式场合常说 Morning）早上好
 over there,na. 在那边；在欧洲；在战地；在那里；在那儿；那时那地
 homeroom teacher,导师；班主任；级任教师
 visiting student,无
-show ... around,v. 带…参观；带……参观；四处参观；领…参观
+show around,v. 带…参观；带……参观；四处参观；领…参观
 have lessons,上课；有课；学生上课
 play sports,做运动；进行体育运动；进行体育活动
 have fun,na. 作乐；玩得开心；玩得高兴；玩的开心
 guessing game,n. 猜谜游戏；捉摸不定的局面；猜估游戏；猜猜看；猜测游戏
-Excuse me. May I have ...?,无
-Here you are.,；我们(或你，你们)到了!；这就是我们(或你，你们)所要的东西。
-You're welcome!,不客气；别客气；不用谢
-See you later.,st. 再见.
-What about ...?,un. 不；…怎样
+Excuse me May I have,无
+Here you are,；我们(或你，你们)到了!；这就是我们(或你，你们)所要的东西。
+You're welcome,不客气；别客气；不用谢
+See you later,st. 再见.
+What about,un. 不；…怎样
 shopping list,n. 购物单；采购单；购物清单；采购清单；购物列表
 light blue,na. 淡青色；浅蓝；浅蓝色；淡蓝色
-Good afternoon.,int. （下午见面时用语）下午好
-How about ...?,怎么样；如何；怎麽样
-look at ...,na. 看；考虑
-How many colours do you see?,无
+Good afternoon,int. （下午见面时用语）下午好
+How about,怎么样；如何；怎麽样
+look at,na. 看；考虑
+How many colours do you see,无
 come out,na. 出来；出现；出柜；现身
 in the sky,在空中；在天空中；中乃空
 just right,"恰好, 正好; 不失毫厘; 不差毫发; 初写黄庭"
 catch a cold,n. 感冒；伤风；患感冒；着凉
-ready for ...,准备好干某事; 准备供（某人、事）用的; 准备应付; 对付
-be ready for ...,v. 预备好
+ready for,准备好干某事; 准备供（某人、事）用的; 准备应付; 对付
+be ready for,v. 预备好
 go back,na. “Come back”的变体；回来；追溯到；回顾；回去；返回；回到
 put on,na. 假话；穿上；上演；戴上
 go well with,v. 与…相配；协调；与……相配；和…很相配
-take ... all out of,无
+take all out of,无
 look so pretty,无
 in black and white,na. 白纸黑字；书面的；以书面的形式；黑白分明；白纸黑字的
 go shopping,na. 去买东西；去购物；逛街；逛商店
@@ -429,58 +428,58 @@ play with,na. 玩弄(火等)；以…自娱；玩耍；和……一起玩；和�
 listen to,v. 听；倾听；收听；听从
 wave one's hand,挥手；摇手
 see red,na. 勃然大怒；生气；冒火；火冒三丈
-How tall is he?,无
-How tall is she?,无
-He is ... metres tall.,无
-She is ... metres tall.,无
+How tall is he,无
+How tall is she,无
+He is metres tall,无
+She is metres tall,无
 a bit,na. 有点儿；一点儿；稍微；有一点
-How tall are you?,无
-I'm ... metres tall.,无
+How tall are you,无
+I'm metres tall,无
 stand against,na. 反抗；靠在；抵抗；反对；靠着树站着
 stand upon,na. 坚持；向一个方向笔直航行；拘泥；站在…上；站在那点的上面
-How do you feel?,你感觉怎么样；你感觉如何；怎么样了
-I feel ...,无
-What's wrong?,怎么了；怎么回事；你怎么了
+How do you feel,你感觉怎么样；你感觉如何；怎么样了
+I feel,无
+What's wrong,怎么了；怎么回事；你怎么了
 see a doctor,na. 去就医；去看医生；看病；就诊；去医院看医生
-Are you OK?,你还好吗；你没事吧；你还好吧
-I have a stomachache.,无
-I have a headache.,我头疼；我头痛；我患有头痛
-You'd better ...,你最好；你最好脱掉你的外套；一定来啊
-You had better ...,无
-What's the matter?,怎么回事?怎么啦?
+Are you OK,你还好吗；你没事吧；你还好吧
+I have a stomachache,无
+I have a headache,我头疼；我头痛；我患有头痛
+You'd better,你最好；你最好脱掉你的外套；一定来啊
+You had better,无
+What's the matter,怎么回事?怎么啦?
 have a cold,na. 伤风；感冒；患感冒；受凉
 stay home,呆在家里；待在家里；留在家中
 have a rest,v. 休息一下；休息一会儿；休憩；好好休息
-What does he look like?,无
-What does she look like?,无
+What does he look like,无
+What does she look like,无
 look cool,无
 look cute,无
 look funny,无
 look different,无
-Time for ...,vt.把...定为多长时间
-What's for breakfast?,无
-What would you like?,你想要什么；你想要点什么；你想吃点什么
-I'd like ...,我想要
-I would like ...,我想要；我想要一份小的橄榄比萨；我想要某物
-a glass of ...,det. 一杯
-a cup of ...,一杯；一茶怀；一茶杯
+Time for,vt.把...定为多长时间
+What's for breakfast,无
+What would you like,你想要什么；你想要点什么；你想吃点什么
+I'd like,我想要
+I would like,我想要；我想要一份小的橄榄比萨；我想要某物
+a glass of,det. 一杯
+a cup of,一杯；一茶怀；一茶杯
 have to,modalv. 不得不；必须；劝告或建议时用；表示一定真实或肯定发生；v. 不得不；必须；一定；应当；只好；必须得；表示客观上不得不做某事
-Do you want to come with me?,无
-be full of ...,na. 充满…(的)
-What would you like to buy?,sent. 你想买什么？
+Do you want to come with me,无
+be full of,na. 充满…(的)
+What would you like to buy,sent. 你想买什么？
 write down,na. 记下来；贬低；减低账面价值；把…拨作公积金；写下；写下来；减记
-Good job!,做得好；干得好；干的好
-Are you ready to order?,无
-How much is ...?,问价格；某物多少钱；单数名词
-How much are ...?,主语
-How much for ...?,无
-Would you like ...?,你愿意；你愿意……吗；你想要---吗
-No problem.,n. 没问题
-a can of ...,一罐；一听；一桶儿
-a bottle of ...,一瓶；一盒；一瓶是
+Good job,做得好；干得好；干的好
+Are you ready to order,无
+How much is,问价格；某物多少钱；单数名词
+How much are,主语
+How much for,无
+Would you like,你愿意；你愿意……吗；你想要---吗
+No problem,n. 没问题
+a can of,一罐；一听；一桶儿
+a bottle of,一瓶；一盒；一瓶是
 corner store,un. 住宅区附近的商店；街头小店；街角商店；街角的商店
-Can I help you?,我能帮你吗；我能帮助你吗；我能帮你忙吗
-Let me see.,让我想想；让我看看；让我想一想
+Can I help you,我能帮你吗；我能帮助你吗；我能帮你忙吗
+Let me see,让我想想；让我看看；让我想一想
 take down,na. 扯下；卷起；记下；卸下；拿下；取下；拆卸
 pass around,传送；分，分发；传递
 be away,贮藏起来，搁好；离开；不在，缺席
@@ -488,64 +487,63 @@ get enough rest,无
 watch TV,v. 看电视
 every day,na. 每日；每天；每一天；天天
 the Smith family,无
-What does she do?,sent. 她是做什么工作的？
-She is a ...,sent. 她是一名……
+What does she do,sent. 她是做什么工作的？
+She is a,sent. 她是一名……
 talk on the police radio,无
 walk to school,无
 on weekends,在周末；每逢周末；每周末
 play football,na. 踢足球；对难办的事采取踢皮球的态度；玩足球；玩橄榄球；踢球
-be close to ...,na. 接近；不离
-be ready to ...,准备好；准备做某事；预备
+be close to,na. 接近；不离
+be ready to,准备好；准备做某事；预备
 work hard at school,无
-in front of ...,na. 在…的前面
-How old is he?,无
-How old is she?,无
-He is ...,他是；他比我大两岁；通常为形容词
-She is ...,无
-He is ... years old.,无
-She is ... years old.,无
-How old are you?,na. 你(今年)多大(年纪)
-I'm ... years old.,无
+in front of,na. 在…的前面
+How old is he,无
+How old is she,无
+He is,他是；他比我大两岁；通常为形容词
+She is,无
+He is years old,无
+She is years old,无
+How old are you,na. 你(今年)多大(年纪)
+I'm years old,无
 go on a picnic,去野餐；去野炊；搞野餐
-a basket of ...,一篮；一篮子；有一篮子
-lots of ...,adj. 许多；很多
+a basket of,一篮；一篮子；有一篮子
+lots of,adj. 许多；很多
 look out,na. 挑选；注意；看外头；展望 (on；over)；当心；小心；留神
 have a birthday party,无
 make a birthday card,无
 on the front,前线
-on the front of ...,无
-Happy Birthday!,un. 生日快乐
+on the front of,无
+Happy Birthday,un. 生日快乐
 set the table,na. “lay the table”的变体；摆饭桌；摆餐具；摆桌子
-How can we get there?,无
+How can we get there,无
 take Bus 42,无
 get off,na. 下车；脱下(衣服等)；脱(衣)；下(马)；下来；动身；离开
 get lost,int. 滚开；别烦我；v. 迷路；迷失；陷入…而忽略了…；走开；走失；失踪
 on the way to,un. 在途中；在去……的路上；在去…途中；在…的路上
 look for,v. 寻找；探索；渴望；盼望；期待；找寻；查找
-Go down this street. Turn left at the traffic lights.,sent. 沿着这条街走，在红绿灯处向左转。
-Good luck!,na. 幸运
-May I help you?,需要帮忙吗；我可以帮助你吗；您要买什么
+Good luck,na. 幸运
+May I help you,需要帮忙吗；我可以帮助你吗；您要买什么
 next to,prep. 紧邻；在…近旁；仅次于；紧接；在…旁边；紧挨着；与……相邻
-Yes?,int. 什么事？请讲？
-What can I do for you?,我能为您做什么?；您要(买)什么；有什么事可以为你效劳?你需要什么?
-I will take it.,无
+Yes,int. 什么事？请讲？
+What can I do for you,我能为您做什么?；您要(买)什么；有什么事可以为你效劳?你需要什么?
+I will take it,无
 go to the zoo,无
 make noises,制造嗓音；发出各种声音；发出吵闹声
 of course,na. 当然；自然；当然可以；当然了
 on the farm,在农场；在农场上；在农场里
-Come on!,"na. (演员)出台；进行(很好)；(暴风雨等)起；(病,苦痛等)加深"
+Come on,"na. (演员)出台；进行(很好)；(暴风雨等)起；(病,苦痛等)加深"
 learn about,v. 得知关于；学习关于；了解；学习有关…知识；学得
 by bike,骑自行车；骑车；骑单车
 find out,na. 查出；发现；看清…的面目；识破；查明；找出；了解
-How is the weather? It is ...,无
+How is the weather It is,无
 go swimming,na. 去游泳；去钓鱼；去做某事；定期游泳
 have a good time,na. 过得愉快；很愉快；玩得高兴；玩得开心；玩得愉快
 go skating,去滑冰；去溜冰；滑雪
 Boxing Day,n. 圣诞节次日；节礼日；圣诞节的次日；拆礼物日
 big sales,无
 count down,"na. (9,8,7,… 0 地)倒数；(火箭发射时)倒数秒数；倒计时；倒数计时；倒计数"
-Happy New Year!,新年快乐!恭贺新喜!
-What's the date?,无
+Happy New Year,新年快乐!恭贺新喜!
+What's the date,无
 Sports Day,n. （学校的）运动会
 leap year,n. 闰年；败犬求婚日；闰年龙；平年
 Children's Day,na. 儿童节；六一儿童节；国际儿童节；日本儿童节
@@ -553,15 +551,15 @@ Teachers' Day,n. 教师节
 National Day,n. 国庆节
 the Spring Festival,un. 春节
 New Year's Day,n. 元旦；新年
-What do you like to do on holidays?,无
+What do you like to do on holidays,无
 watch a movie,看电影；看场电影；看一场电影
 go mountain climbing,无
-Thank you for inviting me.,无
+Thank you for inviting me,无
 come from,v. 来自；出身；归因于；来自于；来源于；出生
 a lot of,det. 许多；大量；很多；大量的
 the Great Wall,n. 长城
-the same ... as ...,adj. 与…同样
+the same as,adj. 与…同样
 in the corner,un. 山穷水尽；私下里；在角落里；物体内部的角落里；在里面的拐角处
 English-speaking countries,无
 all over the world,adv. 遍及全世界；世界各地；遍及世界；犹如全世界所知
-a list of ...,一列；一张……的清单；一栏
+a list of,一列；一张……的清单；一栏

@@ -85,7 +85,7 @@ me,pron. 我（宾格）；n. 自我；极端自私的人；自我的一部分
 meet,vt. 满足；遇见；对付；vi. 相遇；接触；n. 集会；adj. 合适的；适宜的
 more,adv. 更多；此外；更大程度地；adj. 更多的；附加的；pron. 更多的数量；n. 更多
 morning,n. 早晨；黎明；初期
-Ms.,女士
+Ms,女士
 my,pron. 我的；int. 哎呀（表示惊奇等）；喔唷
 name,n. 名称，名字；姓名；名誉；vt. 命名，任命；指定；称呼；提名；叫出；adj. 姓名的；据以取名的
 nice,adj. 精密的；美好的；细微的；和蔼的
@@ -342,7 +342,7 @@ Friday,n. 星期五
 Saturday,n. 星期六
 Sunday,n. 星期日；礼拜日
 math,n. 数学（等于mathematics）
-P.E.,n. 体育（课）
+PE,n. 体育（课）
 would,aux. 将，将要；愿意；v. will的过去式
 basketball,n. 篮球；篮球运动
 idea,n. 想法；主意；概念
@@ -380,7 +380,7 @@ fan,n. 迷；风扇；爱好者；vt. 煽动；刺激；吹拂；vi. 成扇形�
 hot,adj. 热的；辣的；热情的；激动的；紧迫的；vt. 增加；给…加温；adv. 热；紧迫地；vi. 变热
 hurt,n. 痛苦；危害；痛苦的原因；vt. 使受伤；损害；使疼痛；使痛心；adj. 受伤的；痛苦的；受损的；vi. 感到疼痛；有坏处；带来痛苦
 matter,n. 物质；事件；vi. 有关系；要紧
-What's the matter?,怎么回事?怎么啦?
+What's the matter,怎么回事?怎么啦?
 so,conj. 所以；因此；adv. 如此，这么；确是如此；pron. 这样
 much,adv. 非常，很；adj. 大量的；n. 许多，大量；pron. 许多，大量
 let us,让我们；让我们自己；让我们一起
@@ -432,16 +432,16 @@ buy,n. 购买，买卖；所购的物品；vi. 买，采购；vt. 购买；获�
 gift,n. 礼物；天赋；赠品；vt. 赋予；向…赠送
 everything,pron. 每件事物；最重要的东西；（有关的）一切；万事
 visit,n. 访问；参观；逗留；vt. 访问；参观；视察；vi. 访问；暂住；闲谈
-Mrs.,n. 太太，夫人（用于已婚女性姓氏前）
+Mrs,n. 太太，夫人（用于已婚女性姓氏前）
 room,n. 房间；空间；余地；机会；房间里所有的人；vt. 为…提供住处；租房，合住；投宿，住宿；留…住宿；vi. 居住；住宿
 call,n. 电话；呼叫；要求；访问；vi. 呼叫；拜访；叫牌；vt. 呼叫；称呼；召集
-Mr.,n. 先生
+Mr,n. 先生
 Wood,n. 伍德（姓氏）
 pupil,n. 学生； 瞳孔；未成年人
 Steven,n. 史蒂文（男子名）
 Kim,n. 金（人名）
 from,prep. 来自，从；由于；今后
-U.K.,"英国, 联合王国；英国"
+UK,"英国, 联合王国；英国"
 whose,pron. 谁的（疑问代词）
 know,vt. 知道；认识；懂得；vi. 了解；熟悉；确信
 sixty,num. 六十；六十个
@@ -533,7 +533,6 @@ January,n. 一月
 February,n. 二月
 March,n. 三月
 April,n. 四月
-May,n. 五月
 June,n. 六月；琼（人名，来源于拉丁语，含义是“年轻气盛的六月”）
 July,n. 七月
 August,n. 八月
@@ -597,7 +596,7 @@ computer,n. 计算机；电脑；电子计算机
 grandparent,n. 祖父母；祖父或祖母；外祖父母；外祖父或外祖母
 of,prep. 关于；属于；…的；由…组成的
 Canada,n. 加拿大（北美洲国家）
-U.S.,美国；美国
+US,美国；美国
 country,n. 国家，国土；国民；乡下，农村；乡村；故乡；adj. 祖国的，故乡的；地方的，乡村的；国家的；粗鲁的；乡村音乐的
 speak,vi. 说话；演讲；表明；陈述；vt. 讲话；发言；讲演
 capital,n. 首都，省会；资金；大写字母；资本家；adj. 首都的；重要的；大写的
@@ -613,7 +612,7 @@ Niagara Falls,n. 尼亚加拉大瀑布
 famous,adj. 著名的；极好的，非常令人满意的
 waterfall,n. 瀑布；瀑布似的东西
 CN Tower,abbr. 加拿大国家电视塔（Canada's National Tower）
-"Washington, D.C.",华盛顿哥伦比亚特区 ( 美 )
+Washington DC,华盛顿哥伦比亚特区 ( 美 )
 the White House,na. 白宫；美国白宫；白房子；白色的房子
 the Statue of Liberty,na. (美国纽约的)自由女神铜像；自由女神像；深圳的自由女神像；关岛的自由女神像
 easy,adj. 容易的；舒适的；vt. 发出停划命令；adv. 不费力地，从容地；vi. 停止划桨
@@ -678,7 +677,6 @@ postcard,n. 明信片
 letter,n. 信；字母，文字；证书；文学，学问；字面意义；vt. 写字母于；vi. 写印刷体字母
 email,n. 电子信函；vt. 给…发电子邮件
 send,n. 上升运动；vi. 派人；寄信；vt. 发送，寄；派遣；使进入；发射
-miss,n. 女士，小姐，年轻未婚女子；vt. 错过，想念，缺（勤）
 address,n. 地址；演讲；致辞；说话的技巧；称呼；vt. 演说；从事；忙于；写姓名地址；向…致辞；与…说话；提出；处理
 forget,vi. 忘记；vt. 忘记；忽略
 stamp,n. 邮票；印记；标志；跺脚；vt. 铭记；标出；盖章于…；贴邮票于…；用脚踩踏；vi. 跺脚；捣碎；毁掉
@@ -704,7 +702,6 @@ ate,v. 吃（eat的过去式）
 classmate,n. 同班同学
 was,be的第一和第三人称单数过去式
 You're welcome,phr. 不客气；不用谢
-us,pron. 我们
 baby,n. 婴儿，婴孩；孩子气的人；adj. 婴儿的；幼小的；vt. 纵容，娇纵；把……当婴儿般对待
 happen,vi. 发生；碰巧；偶然遇到
 fell,n. 一季所伐的木材；折缝；兽皮；v. 掉下；摔倒；下垂；变坏（fall的过去式）；adj. 凶猛的；毁灭性的；vt. 砍伐；打倒；击倒
@@ -904,7 +901,7 @@ kept,adj. 受人资助控制的；v. 保持；维持；保管（keep的过去式
 slept,v. 睡觉（sleep的过去式和过去分词）
 already,adv. 已经，早已；先前
 steady,n. 关系固定的情侣；固定支架；adj. 稳定的；不变的；沉着的；vt. 使稳定；稳固；使坚定；adv. 稳定地；稳固地；vi. 稳固
-Slow and steady wins the race.,sent. 稳扎稳打终能获胜（慢工出细活）。
+Slow and steady wins the race,sent. 稳扎稳打终能获胜（慢工出细活）。
 bone,n. 骨；骨骼；vt. 剔去...的骨；施骨肥于；vi. 苦学；专心致志
 found,v. 找到（find的过去分词）；vt. 创立，建立；创办
 carry,n. 运载； 进位；射程；vi. 能达到；被携带；被搬运；vt. 拿，扛；携带；支持；搬运
