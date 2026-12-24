@@ -22,14 +22,27 @@ export const mountHome: MountFn = (root, ctx) => {
     ctx.toggleFullscreen();
   });
 
-  const rushBtn = h('button', { class: 'btn btn-primary sc-home-start', type: 'button' }, '单人打怪闯关');
-  const startBtn = h('button', { class: 'btn btn-primary sc-home-start', type: 'button' }, '双人单词擂台');
-  const listsBtn = h('button', { class: 'btn btn-ghost sc-home-lists', type: 'button' }, '词表管理');
-  onTap(rushBtn, () => {
+  const rushCard = h('button', { class: 'sc-mode-card sc-mode-rush', type: 'button' },
+    h('div', { class: 'sc-mode-badge' }, '模式一 · 单人'),
+    h('div', { class: 'sc-mode-title cn-strong' }, '⚔️ 单人打怪闯关'),
+    h('div', { class: 'sc-mode-desc' }, '13波怪物 + Boss护盾战 · 连击出招 · 错词本巩固'),
+    h('div', { class: 'sc-mode-go' }, '开始闯关 →'),
+  );
+
+  const arenaCard = h('button', { class: 'sc-mode-card sc-mode-arena', type: 'button' },
+    h('div', { class: 'sc-mode-badge' }, '模式二 · 双人'),
+    h('div', { class: 'sc-mode-title cn-strong' }, '🏆 双人单词擂台'),
+    h('div', { class: 'sc-mode-desc' }, '同屏双人 PK · 攒满能量放大招 · 护盾反击'),
+    h('div', { class: 'sc-mode-go' }, '开始对战 →'),
+  );
+
+  const listsBtn = h('button', { class: 'btn btn-ghost sc-home-lists', type: 'button' }, '📚 词表管理（内置冀教版小学·初中 19 本词书）');
+
+  onTap(rushCard, () => {
     ctx.audio.play('tap');
     ctx.go('setup', { target: 'rush' });
   });
-  onTap(startBtn, () => {
+  onTap(arenaCard, () => {
     ctx.audio.play('tap');
     ctx.go('setup', { target: 'battle' });
   });
@@ -77,10 +90,11 @@ export const mountHome: MountFn = (root, ctx) => {
         'ZHU ERDAN BATTLE',
         h('span', { class: 'sc-slash' }, '/'),
       ),
-      h('div', { class: 'sc-home-actions' }, rushBtn, startBtn, listsBtn),
+      h('div', { class: 'sc-mode-grid' }, rushCard, arenaCard),
+      h('div', { class: 'sc-home-actions' }, listsBtn),
     ),
   );
   root.appendChild(
-    h('div', { class: 'sc-home-note' }, '双模式背单词 · 内置冀教版小学与初中词库 · 离线可用'),
+    h('div', { class: 'sc-home-note' }, '双模式背单词 · 支持英文发音 · 冀教版小学与初中全套词库'),
   );
 };

@@ -1,4 +1,5 @@
 import type { MountFn } from '../../app';
+import { speakWord } from '../../audio/speech';
 import { createBattle } from '../../core/engine';
 import { mulberry32 } from '../../core/rng';
 import { loadLists } from '../../core/storage';
@@ -238,8 +239,18 @@ export const mountBattle: MountFn = (root, ctx, incoming: BattleParams | undefin
     switch (e.type) {
       case 'start': break;
       case 'question': question(e.player, e.question); break;
-      case 'correct': correct(e.player, e.chosen, e.combo, e.tier); break;
-      case 'wrong': wrong(e.player, e.chosen, e.answerIndex); break;
+      case 'correct': {
+        const q = engine.state.players[e.player].question;
+        if (q) speakWord(q.word.en, ctx.settings.muted);
+        correct(e.player, e.chosen, e.combo, e.tier);
+        break;
+      }
+      case 'wrong': {
+        const q = engine.state.players[e.player].question;
+        if (q) speakWord(q.word.en, ctx.settings.muted);
+        wrong(e.player, e.chosen, e.answerIndex);
+        break;
+      }
       case 'timeout': timeout(e.player, e.answerIndex); break;
       case 'attack': attack(e.from, e.to, e.damage, e.tier, e.hpAfter); break;
       case 'guard': guard(e.player, e.shieldsLeft, e.hpAfter); break;

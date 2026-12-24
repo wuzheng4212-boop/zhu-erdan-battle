@@ -120,20 +120,77 @@
 }
 
 .sc-home-actions {
-  margin-top: 56px;
+  margin-top: 26px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-.sc-home-start {
-  min-width: 560px;
-  min-height: 120px;
-  font-size: 52px;
-  padding: 0 80px;
+.sc-mode-grid {
+  margin-top: 42px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  width: 100%;
+}
+.sc-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 28px 30px;
+  border-radius: 24px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.sc-mode-card:active {
+  transform: scale(0.97);
+}
+.sc-mode-rush {
+  border-color: rgba(56, 189, 248, 0.6);
+  box-shadow: 0 12px 32px rgba(14, 165, 233, 0.22);
+}
+.sc-mode-arena {
+  border-color: rgba(250, 204, 21, 0.6);
+  box-shadow: 0 12px 32px rgba(234, 179, 8, 0.22);
+}
+.sc-mode-badge {
+  font-size: 20px;
+  font-weight: 800;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #bae6fd;
+  margin-bottom: 12px;
+}
+.sc-mode-arena .sc-mode-badge {
+  color: #fef08a;
+}
+.sc-mode-title {
+  font-size: 38px;
+  font-weight: 900;
+  margin-bottom: 10px;
+}
+.sc-mode-desc {
+  font-size: 22px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  min-height: 64px;
+}
+.sc-mode-go {
+  margin-top: 16px;
+  font-size: 26px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+.sc-mode-arena .sc-mode-go {
+  color: #fde047;
 }
 .sc-home-lists {
-  min-width: 480px;
-  margin-top: 22px;
+  min-width: 620px;
+  margin-top: 0;
 }
 
 .sc-home-char {

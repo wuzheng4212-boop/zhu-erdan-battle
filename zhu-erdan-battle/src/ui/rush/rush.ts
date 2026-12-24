@@ -1,5 +1,6 @@
 import type { MountFn } from '../../app';
 import { CHARACTERS } from '../../characters';
+import { speakWord } from '../../audio/speech';
 import { QuestionDeck } from '../../core/questions';
 import { mulberry32 } from '../../core/rng';
 import type { BattleParams, WordEntry } from '../../core/types';
@@ -134,12 +135,16 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   // Quiz
   const timerFill = h('div', { class: 'rush-timer-fill' });
   const promptEl = h('div', { class: 'rush-prompt-text' }, '');
+  const speakBtn = h('button', { class: 'rush-speak-btn', type: 'button', title: '朗读单词' }, '🔊 朗读');
+  onTap(speakBtn, () => {
+    speakWord(currentQ.word.en, ctx.settings.muted);
+  });
   const optionsEl = h('div', { class: 'rush-options' });
 
   root.appendChild(
     h('div', { class: 'rush-quiz' },
       h('div', { class: 'rush-timer-bar' }, timerFill),
-      h('div', { class: 'rush-prompt-row' }, promptEl),
+      h('div', { class: 'rush-prompt-row' }, promptEl, speakBtn),
       optionsEl,
     ),
   );
@@ -299,6 +304,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       score += dmg;
 
       ctx.audio.play(combo >= 3 ? 'hit3' : combo === 2 ? 'hit2' : 'hit1');
+      speakWord(currentQ.word.en, ctx.settings.muted);
       heroImg.src = hero.attack;
       heroBox.classList.add('is-attack');
       monsterBox.classList.add('is-hit');
@@ -330,6 +336,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       combo = 0;
       lives = Math.max(0, lives - 1);
       ctx.audio.play('wrong');
+      speakWord(currentQ.word.en, ctx.settings.muted);
       heroBox.classList.add('is-hurt');
       floatDmg(chosenIndex === -1 ? '超时! -1❤️' : '答错! -1❤️', '#f87171');
       window.setTimeout(() => heroBox.classList.remove('is-hurt'), 260);
@@ -367,6 +374,9 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
 
     renderHud();
     promptEl.textContent = currentQ.prompt;
+    if (currentQ.mode === 'en2zh') {
+      speakWord(currentQ.word.en, ctx.settings.muted);
+    }
     optionsEl.innerHTML = '';
     optionButtons = [];
 
