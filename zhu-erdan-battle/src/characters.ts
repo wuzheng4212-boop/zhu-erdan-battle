@@ -1,7 +1,7 @@
 import type { CharacterId } from './core/types';
 
-import zhuyixuanImg from './assets/chars/zhuyixuan.png';
-import zhuhaoyuImg from './assets/chars/zhuhaoyu.png';
+import zhuyixuanAnim from './assets/chars/zhuyixuan-anim.webp';
+import zhuhaoyuAnim from './assets/chars/zhuhaoyu-anim.webp';
 
 export interface CharacterDef {
   id: CharacterId;
@@ -30,8 +30,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '逸轩冲锋',
     superEn: 'YIXUAN RUSH',
     superLine: '全力以赴 · 一口气打穿',
-    idle: zhuyixuanImg,
-    attack: zhuyixuanImg,
+    idle: zhuyixuanAnim,
+    attack: zhuyixuanAnim,
   },
   frost: {
     id: 'frost',
@@ -44,8 +44,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '浩宇风暴',
     superEn: 'HAOYU STORM',
     superLine: '冷静出招 · 稳赢全场',
-    idle: zhuhaoyuImg,
-    attack: zhuhaoyuImg,
+    idle: zhuhaoyuAnim,
+    attack: zhuhaoyuAnim,
   },
   volt: {
     id: 'volt',
@@ -58,8 +58,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '闪电连击',
     superEn: 'THUNDER FALL',
     superLine: '雷光一闪 · 快到看不见',
-    idle: zhuyixuanImg,
-    attack: zhuyixuanImg,
+    idle: zhuyixuanAnim,
+    attack: zhuyixuanAnim,
   },
   titan: {
     id: 'titan',
@@ -72,8 +72,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '超级重拳',
     superEn: 'TITAN CANNON',
     superLine: '全弹发射 · 一击定胜负',
-    idle: zhuhaoyuImg,
-    attack: zhuhaoyuImg,
+    idle: zhuhaoyuAnim,
+    attack: zhuhaoyuAnim,
   },
 };
 

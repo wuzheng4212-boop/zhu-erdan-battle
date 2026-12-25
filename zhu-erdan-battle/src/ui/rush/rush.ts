@@ -126,7 +126,8 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   );
 
   const comboBurstEl = h('div', { class: 'rush-combo-burst' }, '');
-  const companion = createVideoCompanion('mini');
+  const soloState = params.chars.p1 === 'frost' || params.chars.p1 === 'titan' ? 'solo-haoyu' : 'solo-yixuan';
+  const companion = createVideoCompanion('mini', soloState);
 
   const arenaEl = h('div', { class: 'rush-arena' },
     h('div', { class: 'rush-clouds' }, '☁️ ☁️ ☁️ ☁️ ☁️ ☁️'),

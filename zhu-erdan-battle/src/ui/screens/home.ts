@@ -1,7 +1,20 @@
 import type { MountFn } from '../../app';
+import { speakWord } from '../../audio/speech';
 import { CHARACTERS } from '../../characters';
 import { getMergedMistakes } from '../../core/mistakes';
 import { h, onTap } from '../common/dom';
+
+const P1_QUOTES = [
+  { en: 'Hello! Let us learn English!', zh: '你好！我们一起来学英语吧！' },
+  { en: 'You are awesome! Keep going!', zh: '你真棒！继续加油！' },
+  { en: 'Click a mode to start!', zh: '快点中间的模式开始闯关吧！' },
+];
+
+const P2_QUOTES = [
+  { en: 'Hi! Ready for the battle?', zh: '嗨！准备好词汇大作战了吗？' },
+  { en: 'Good job! You can do it!', zh: '干得好！你一定可以的！' },
+  { en: 'Let us beat the word boss!', zh: '一起去打败词汇大魔王吧！' },
+];
 
 export const mountHome: MountFn = (root, ctx) => {
   root.classList.add('bg-stripes', 'sc-home');
@@ -96,15 +109,50 @@ export const mountHome: MountFn = (root, ctx) => {
   });
   p2Img.style.filter = 'drop-shadow(0 0 28px ' + p2.glow + ')';
 
+  const p1Bubble = h('div', { class: 'sc-char-bubble' });
+  const p2Bubble = h('div', { class: 'sc-char-bubble sc-char-bubble-right' });
+
+  const p1Box = h('div', { class: 'sc-home-char sc-home-char-p1', title: '点击和朱逸轩互动' }, p1Bubble, p1Img);
+  const p2Box = h('div', { class: 'sc-home-char sc-home-char-p2', title: '点击和朱浩宇互动' }, p2Bubble, p2Img);
+
+  let p1Idx = 0;
+  let p2Idx = 0;
+  let p1Timer = 0;
+  let p2Timer = 0;
+
+  onTap(p1Box, () => {
+    ctx.audio.play('correct');
+    const q = P1_QUOTES[p1Idx % P1_QUOTES.length];
+    p1Idx += 1;
+    p1Bubble.innerHTML = `<div class="sc-cb-en">${q.en}</div><div class="sc-cb-zh">${q.zh}</div>`;
+    p1Bubble.classList.add('is-show');
+    p1Box.classList.remove('is-poke');
+    void p1Box.offsetWidth;
+    p1Box.classList.add('is-poke');
+    speakWord(q.en, ctx.settings.muted);
+    if (p1Timer) window.clearTimeout(p1Timer);
+    p1Timer = window.setTimeout(() => p1Bubble.classList.remove('is-show'), 2600);
+  });
+
+  onTap(p2Box, () => {
+    ctx.audio.play('correct');
+    const q = P2_QUOTES[p2Idx % P2_QUOTES.length];
+    p2Idx += 1;
+    p2Bubble.innerHTML = `<div class="sc-cb-en">${q.en}</div><div class="sc-cb-zh">${q.zh}</div>`;
+    p2Bubble.classList.add('is-show');
+    p2Box.classList.remove('is-poke');
+    void p2Box.offsetWidth;
+    p2Box.classList.add('is-poke');
+    speakWord(q.en, ctx.settings.muted);
+    if (p2Timer) window.clearTimeout(p2Timer);
+    p2Timer = window.setTimeout(() => p2Bubble.classList.remove('is-show'), 2600);
+  });
+
   root.appendChild(
     h('div', { class: 'sc-home-tools' }, muteBtn, fsBtn),
   );
-  root.appendChild(
-    h('div', { class: 'sc-home-char sc-home-char-p1' }, p1Img),
-  );
-  root.appendChild(
-    h('div', { class: 'sc-home-char sc-home-char-p2' }, p2Img),
-  );
+  root.appendChild(p1Box);
+  root.appendChild(p2Box);
   root.appendChild(
     h('div', { class: 'sc-halo' }, h('div', { class: 'sc-halo-spin' }), h('div', { class: 'sc-halo-ring' })),
   );
@@ -124,6 +172,11 @@ export const mountHome: MountFn = (root, ctx) => {
     ),
   );
   root.appendChild(
-    h('div', { class: 'sc-home-note' }, '四大模式 · 分模式错词本 + 首页整合复习 · 内置冀教版小学初中词库'),
+    h('div', { class: 'sc-home-note' }, '四大模式 · 点击左右人物可语音互动 · 内置冀教版小学初中词库'),
   );
+
+  return () => {
+    if (p1Timer) window.clearTimeout(p1Timer);
+    if (p2Timer) window.clearTimeout(p2Timer);
+  };
 };
