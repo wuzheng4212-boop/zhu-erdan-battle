@@ -49,7 +49,7 @@ jobs:
       - name: Publish Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.5
-          name: 朱二蛋大作战 v1.0.5 (Android APK)
+          tag_name: v1.0.6
+          name: 朱二蛋大作战 v1.0.6 (Android APK)
           body: 内置冀教版小学（一年级起点1-6年级）与初中（7-9年级）词汇，包含单人打怪闯关与双人单词擂台双模式。
           files: zhuerdan-battle.apk
