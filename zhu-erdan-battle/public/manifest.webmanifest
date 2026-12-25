@@ -1,7 +1,7 @@
 {
   "name": "朱二蛋大作战",
   "short_name": "朱二蛋大作战",
-  "description": "单人打怪闯关 + 双人单词擂台，内置冀教版小学与初中词库",
+  "description": "单人打怪闯关 + 双人单词擂台 + 多邻国双版本，内置冀教版小学与初中词库",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "landscape",
@@ -9,9 +9,15 @@
   "theme_color": "#0e1430",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

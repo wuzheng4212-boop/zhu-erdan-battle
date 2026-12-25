@@ -5,6 +5,7 @@ import { mulberry32, shuffle } from '../../core/rng';
 import type { WordEntry } from '../../core/types';
 import { CLASSIC_UNITS, getJijiaoUnits, type DuoUnit } from '../../data/duolingo';
 import { h, onTap } from '../common/dom';
+import { createVideoCompanion } from '../common/videoCompanion';
 
 export interface DuolingoParams {
   variant: 'classic' | 'jijiao';
@@ -151,10 +152,12 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
     const sessionMistakes: WordEntry[] = [];
     const sessionMistakeKeys = new Set<string>();
     const correctedWords = new Set<string>();
+    const companion = createVideoCompanion('card');
 
     const renderQuestion = () => {
       root.innerHTML = '';
       if (qIdx >= queue.length) {
+        companion.destroy();
         renderComplete(true);
         return;
       }
@@ -166,6 +169,7 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
       const exitBtn = h('button', { class: 'duo-btn-outline', type: 'button' }, '✕ 退出');
       onTap(exitBtn, () => {
         ctx.audio.play('tap');
+        companion.destroy();
         if (rawParams?.customMistakeWords) ctx.go('mistakes');
         else renderPath();
       });
@@ -191,15 +195,21 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
       const bubbleBtn = h('button', { class: 'duo-bubble', type: 'button' },
         h('span', {}, q.kind === 'en2zh' ? `🔊 ${promptText}` : `💬 ${promptText}`),
       );
-      onTap(bubbleBtn, () => speakWord(q.word.en, ctx.settings.muted));
+      onTap(bubbleBtn, () => {
+        speakWord(q.word.en, ctx.settings.muted);
+        companion.setState('speak', `跟我读：${q.word.en}`, 2200);
+      });
       if (q.kind === 'en2zh') {
         speakWord(q.word.en, ctx.settings.muted);
+        companion.setState('speak', `听一听：${q.word.en}`, 2400);
+      } else {
+        companion.setState('guide', '指一指，找出正确答案！', 2400);
       }
 
       const body = h('div', { class: 'duo-lesson-body' },
         h('div', { class: 'duo-q-type' }, `${lessonTitle} · ${typeLabel}`),
         h('div', { class: 'duo-q-bubble-row' },
-          h('div', { class: 'duo-owl' }, '🦉'),
+          companion.el,
           bubbleBtn,
         ),
       );
@@ -282,6 +292,7 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
           if (isRight) {
             checkedState = 'correct';
             ctx.audio.play('correct');
+            companion.setState('correct', `太棒了！${q.word.en} 答对啦！`);
             if (!correctedWords.has(q.word.en)) {
               correctedWords.add(q.word.en);
               doneUnique += 1;
@@ -293,6 +304,7 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
             checkedState = 'wrong';
             lives = Math.max(0, lives - 1);
             ctx.audio.play('wrong');
+            companion.setState('encourage', `别灰心！记住：${q.word.en}`);
             recordMistake(modeKey, q.word.en, q.word.zh);
             if (!sessionMistakeKeys.has(q.word.en)) {
               sessionMistakeKeys.add(q.word.en);
@@ -306,6 +318,7 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
           }
         } else {
           if (lives <= 0) {
+            companion.destroy();
             renderComplete(false);
           } else {
             qIdx += 1;
@@ -322,10 +335,13 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
     const renderComplete = (won: boolean) => {
       root.innerHTML = '';
       ctx.audio.play(won ? 'victory' : 'wrong');
+      const winCompanion = createVideoCompanion('victory');
+      winCompanion.setState(won ? 'victory' : 'encourage', won ? '耶！本课全部通关啦！' : '加油！再复习一次就能过关！');
 
       const againBtn = h('button', { class: 'duo-btn-green', type: 'button' }, won ? '继续下一课' : '重新挑战本课');
       onTap(againBtn, () => {
         ctx.audio.play('tap');
+        winCompanion.destroy();
         if (rawParams?.customMistakeWords) startLesson(lessonTitle, words);
         else renderPath();
       });
@@ -333,6 +349,7 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
       const mkBtn = h('button', { class: 'duo-btn-outline', type: 'button' }, '📕 查看错词本');
       onTap(mkBtn, () => {
         ctx.audio.play('tap');
+        winCompanion.destroy();
         ctx.go('mistakes');
       });
 
@@ -341,9 +358,9 @@ export const mountDuolingo: MountFn = (root, ctx, rawParams?: DuolingoParams) =>
         : [h('div', { style: 'font-size:24px;color:#15803d;' }, '本课全对，零错题！')];
 
       root.appendChild(
-        h('div', { class: 'duo-lesson-body', style: 'justify-content:center;gap:26px;' },
-          h('div', { style: 'font-size:96px;' }, won ? '🎉' : '💔'),
-          h('div', { style: 'font-size:48px;font-weight:900;' }, won ? '本课通关！错题已全部纠正' : '红心已用完，下次再战！'),
+        h('div', { class: 'duo-lesson-body', style: 'justify-content:center;gap:18px;' },
+          winCompanion.el,
+          h('div', { style: 'font-size:44px;font-weight:900;' }, won ? '🎉 本课通关！错题已全部纠正' : '💔 红心已用完，下次再战！'),
           h('div', { style: 'font-size:26px;color:#475569;' }, `完成词数：${doneUnique} / ${initialTotal} · 本课错词已自动同步至错词本`),
           h('div', { style: 'background:#fff;border:2px solid #e2e8f0;border-radius:20px;padding:20px 32px;min-width:620px;max-height:280px;overflow-y:auto;' },
             h('div', { style: 'font-size:24px;font-weight:900;margin-bottom:8px;' }, `本课错词记录（${sessionMistakes.length}）`),

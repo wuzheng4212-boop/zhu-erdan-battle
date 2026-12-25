@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: '朱二蛋大作战',
   webDir: 'dist',
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
   },
 };
 

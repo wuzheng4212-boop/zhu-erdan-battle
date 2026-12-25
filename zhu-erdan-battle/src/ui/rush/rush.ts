@@ -6,6 +6,7 @@ import { QuestionDeck } from '../../core/questions';
 import { mulberry32 } from '../../core/rng';
 import type { BattleParams, WordEntry } from '../../core/types';
 import { h, onTap } from '../common/dom';
+import { createVideoCompanion } from '../common/videoCompanion';
 
 interface MonsterWave {
   name: string;
@@ -125,12 +126,14 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   );
 
   const comboBurstEl = h('div', { class: 'rush-combo-burst' }, '');
+  const companion = createVideoCompanion('mini');
 
   const arenaEl = h('div', { class: 'rush-arena' },
     h('div', { class: 'rush-clouds' }, '☁️ ☁️ ☁️ ☁️ ☁️ ☁️'),
     h('div', { class: 'rush-mountains' }),
     h('div', { class: 'rush-trees' }, '🌲 🌳 🌲 🌳 🌲 🌳 🌲 🌳'),
     h('div', { class: 'rush-ground' }),
+    companion.el,
     heroBox,
     monsterBox,
     comboBurstEl,
@@ -150,6 +153,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   );
   onTap(wordCard, () => {
     speakWord(currentQ.word.en, ctx.settings.muted);
+    companion.setState('speak', `读一读：${currentQ.word.en}`, 2000);
   });
 
   const optionsEl = h('div', { class: 'rush-options' });
@@ -235,6 +239,8 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     }
 
     ctx.audio.play(won ? 'ko' : 'wrong');
+    const winCompanion = createVideoCompanion('victory');
+    winCompanion.setState(won ? 'victory' : 'encourage', won ? '耶！打败大魔王啦！' : '别气馁，再来一局！');
 
     const missNode = missedWords.length === 0
       ? h('div', { style: 'color:#4ade80;font-size:24px;margin-top:8px;' }, '本局全对，零失误通关！')
@@ -254,6 +260,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     if (retryMissBtn) {
       onTap(retryMissBtn, () => {
         ctx.audio.play('tap');
+        winCompanion.destroy();
         ctx.go('rush', {
           ...params,
           listName: `${params.listName} · 错词巩固`,
@@ -265,11 +272,13 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     const againBtn = h('button', { class: 'btn btn-primary', type: 'button' }, '再来一局');
     onTap(againBtn, () => {
       ctx.audio.play('tap');
+      winCompanion.destroy();
       ctx.go('rush', params);
     });
     const homeBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, '切换模式');
     onTap(homeBtn, () => {
       ctx.audio.play('tap');
+      winCompanion.destroy();
       ctx.go('home');
     });
 
@@ -280,6 +289,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
             h('div', { class: 'rush-result-title' }, won ? '闯关成功！击败词汇魔王' : '体力耗尽，继续加油！'),
             h('div', { class: 'rush-rank' }, rank),
           ),
+          h('div', { style: 'display:flex;justify-content:center;' }, winCompanion.el),
           h('div', { class: 'rush-stats-row' },
             h('div', { class: 'rush-stat-box' },
               h('div', { class: 'rush-stat-val' }, `${acc}%`),
@@ -336,6 +346,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
 
       ctx.audio.play(combo >= 3 ? 'hit3' : combo === 2 ? 'hit2' : 'hit1');
       speakWord(currentQ.word.en, ctx.settings.muted);
+      companion.setState('correct', combo >= 2 ? `漂亮！${combo} 连击！` : '答对啦！出招！', 1800);
       heroImg.src = hero.attack;
       heroBox.classList.add('is-attack');
       monsterBox.classList.add('is-hit');
@@ -365,6 +376,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
       lives = Math.max(0, lives - 1);
       ctx.audio.play('wrong');
       speakWord(currentQ.word.en, ctx.settings.muted);
+      companion.setState('encourage', `记住：${currentQ.word.en}`, 2200);
       heroBox.classList.add('is-hurt');
       floatDmg(chosenIndex === -1 ? '超时! -1❤️' : '答错! -1❤️', '#f87171');
       window.setTimeout(() => heroBox.classList.remove('is-hurt'), 260);
@@ -404,6 +416,9 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
     promptEl.textContent = currentQ.prompt;
     if (currentQ.mode === 'en2zh') {
       speakWord(currentQ.word.en, ctx.settings.muted);
+      companion.setState('speak', `听发音：${currentQ.word.en}`, 2000);
+    } else {
+      companion.setState('guide', '选出对应的英文单词！', 2000);
     }
     optionsEl.innerHTML = '';
     optionButtons = [];
@@ -446,6 +461,7 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   loadNextQuestion();
 
   return () => {
+    companion.destroy();
     if (timerHandle) window.clearInterval(timerHandle);
     if (nextHandle) window.clearTimeout(nextHandle);
     window.removeEventListener('keydown', onKeyDown);

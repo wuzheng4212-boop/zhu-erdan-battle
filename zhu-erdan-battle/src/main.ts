@@ -4,6 +4,7 @@ import './styles/lists.css';
 import './styles/battle.css';
 import './styles/rush.css';
 import './styles/duolingo.css';
+import './styles/companion.css';
 import { startApp } from './app';
 
 startApp(document.getElementById('app')!);
