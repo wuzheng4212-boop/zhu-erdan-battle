@@ -55,6 +55,29 @@ function defaultSettings(): Settings {
   };
 }
 
+const LEGACY_ONE_START_IDS = new Set([
+  'builtin-jj-elem-all',
+  'builtin-jj-junior-all',
+  'builtin-jj-1a',
+  'builtin-jj-1b',
+  'builtin-jj-2a',
+  'builtin-jj-2b',
+  'builtin-jj-3a',
+  'builtin-jj-3b',
+  'builtin-jj-4a',
+  'builtin-jj-4b',
+  'builtin-jj-5a',
+  'builtin-jj-5b',
+  'builtin-jj-6a',
+  'builtin-jj-6b',
+  'builtin-jj-7a',
+  'builtin-jj-7b',
+  'builtin-jj-8a',
+  'builtin-jj-8b',
+  'builtin-jj-9',
+  'builtin-jj-3start-2024-3a-practice',
+]);
+
 function isBuiltinId(id: string): boolean {
   return id.indexOf('builtin-') === 0;
 }
@@ -86,6 +109,7 @@ function loadUserLists(): WordList[] {
       if (!item || typeof item !== 'object') continue;
       if (typeof item.id !== 'string' || typeof item.name !== 'string') continue;
       if (!Array.isArray(item.words)) continue;
+      if (LEGACY_ONE_START_IDS.has(item.id)) continue;
       out.push({
         id: item.id,
         name: item.name,
@@ -163,7 +187,12 @@ export function loadSettings(): Settings {
     if (!p || typeof p !== 'object') return d;
     if (typeof p.muted === 'boolean') d.muted = p.muted;
     if (typeof p.bgm === 'boolean') d.bgm = p.bgm;
-    if (p.lastListId === null || typeof p.lastListId === 'string') d.lastListId = p.lastListId;
+    if (p.lastListId === null || typeof p.lastListId === 'string') {
+      d.lastListId =
+        typeof p.lastListId === 'string' && LEGACY_ONE_START_IDS.has(p.lastListId)
+          ? 'builtin-jj2022-grade3a-all'
+          : p.lastListId;
+    }
     if (p.names && typeof p.names === 'object') {
       if (typeof p.names.p1 === 'string') d.names.p1 = p.names.p1;
       if (typeof p.names.p2 === 'string') d.names.p2 = p.names.p2;

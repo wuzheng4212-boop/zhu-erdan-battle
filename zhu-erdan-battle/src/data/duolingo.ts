@@ -1,5 +1,4 @@
 import type { WordEntry } from '../core/types';
-import { JIJIAO_THREE_START_3A_ID } from './jijiao-three-start';
 import { SAMPLE_LISTS } from './samples';
 
 export interface DuoUnit {
@@ -137,7 +136,7 @@ export function getJijiaoUnits(): DuoUnit[] {
   let unitNumber = 0;
   return SAMPLE_LISTS.map((list) => ({
     id: `duo-jj-${list.id}`,
-    title: list.id === JIJIAO_THREE_START_3A_ID ? list.name : `Unit ${++unitNumber} · ${list.name}`,
+    title: `Unit ${++unitNumber} · ${list.name}`,
     subtitle: `${list.unit || list.grade} · 共 ${list.words.length} 词`,
     gradeTag: list.grade,
     words: list.words,

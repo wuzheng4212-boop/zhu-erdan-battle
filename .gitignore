@@ -3,3 +3,6 @@ source_repos/
 *.zip
 .DS_Store
 Thumbs.db
+
+# 未核实许可的本地课件媒体禁止提交/推送到云端
+zhu-erdan-battle/public/books/

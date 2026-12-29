@@ -65,14 +65,14 @@ describe('storage', () => {
   });
 
   it('round-trips export then import, and remaps conflicting ids', () => {
-    const sample = getList('builtin-jj-elem-all')!;
+    const sample = getList('builtin-jj2022-elem-all')!;
     const json = exportListsJson([sample]);
     const payload = JSON.parse(json);
     expect(payload.app).toBe('word-arena');
     expect(payload.version).toBe(1);
     expect(typeof payload.exportedAt).toBe('number');
     expect(payload.lists[0].builtin).toBe(false);
-    expect(payload.lists[0].id).toBe('builtin-jj-elem-all');
+    expect(payload.lists[0].id).toBe('builtin-jj2022-elem-all');
 
     const r = importListsJson(json);
     expect(r.error).toBeNull();
@@ -80,7 +80,7 @@ describe('storage', () => {
     expect(r.skipped).toBe(0);
     const imported = loadLists().filter((l) => !l.builtin);
     expect(imported).toHaveLength(1);
-    expect(imported[0].id).not.toBe('builtin-jj-elem-all');
+    expect(imported[0].id).not.toBe('builtin-jj2022-elem-all');
     expect(imported[0].name).toBe(sample.name);
     expect(imported[0].words).toEqual(sample.words);
     expect(imported[0].builtin).toBe(false);
@@ -122,10 +122,10 @@ describe('storage', () => {
 
   it('ignores saving and deleting builtin lists', () => {
     const before = loadLists().length;
-    saveList(getList('builtin-jj-elem-all')!);
-    deleteList('builtin-jj-elem-all');
+    saveList(getList('builtin-jj2022-elem-all')!);
+    deleteList('builtin-jj2022-elem-all');
     expect(loadLists().length).toBe(before);
-    expect(getList('builtin-jj-elem-all')!.builtin).toBe(true);
+    expect(getList('builtin-jj2022-elem-all')!.builtin).toBe(true);
   });
 
   it('saves user lists and sorts them by updatedAt desc', () => {

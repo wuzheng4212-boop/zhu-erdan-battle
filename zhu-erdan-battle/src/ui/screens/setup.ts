@@ -57,7 +57,10 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
   for (let i = 0; i < lists.length; i++) {
     if (lists[i].id === selectedId) found = true;
   }
-  if (!found) selectedId = lists.length ? lists[0].id : null;
+  if (!found) {
+    const preferred = lists.find((l) => l.id === 'builtin-jj2022-grade3a-all') || lists.find((l) => l.name.includes('三年级上册'));
+    selectedId = preferred ? preferred.id : (lists.length ? lists[0].id : null);
+  }
 
   let mode: QuestionMode = ctx.settings.config.mode;
   let maxHp = ctx.settings.config.maxHp;

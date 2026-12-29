@@ -1,8 +1,7 @@
 import type { MountFn } from '../../app';
 import { speakWord } from '../../audio/speech';
 import {
-  ensureAll2022Books,
-  ensureBuiltinManifestBook,
+  ensureAllBuiltinBooks,
   ensureSampleBook,
   listBooks,
   type ReaderBook,
@@ -47,14 +46,13 @@ export const mountReaderHub: MountFn = (root, ctx) => {
       activeCompanion.destroy();
       activeCompanion = null;
     }
-    await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
-    await ensureAll2022Books();
+    await ensureAllBuiltinBooks('./books/index.json');
     await ensureSampleBook();
     const books = await listBooks();
     let curId = getCurrentBookId();
     let curBook: ReaderBook | undefined =
       books.find((b) => b.id === curId) ||
-      books.find((b) => b.id.startsWith('builtin-2022-')) ||
+      books.find((b) => b.id === 'builtin-book-grade3a') ||
       books[0];
     if (curBook && curBook.id !== curId) {
       setCurrentBookId(curBook.id);
@@ -81,7 +79,12 @@ export const mountReaderHub: MountFn = (root, ctx) => {
 
     onTap(searchBtn, () => {
       ctx.audio.play('tap');
-      ctx.go('reader', { mode: 'shelf', keyword: searchInput.value.trim() });
+      const kw = searchInput.value.trim();
+      if (/九.*下|九下|9b/i.test(kw)) {
+        window.alert('九年级下册暂缺课件，当前提供三年级上册至九年级上册共 13 册实册课件。');
+        return;
+      }
+      ctx.go('reader', { mode: 'shelf', keyword: kw });
     });
     onTap(shelfBtn, () => {
       ctx.audio.play('tap');
@@ -101,7 +104,8 @@ export const mountReaderHub: MountFn = (root, ctx) => {
     // 当前教材卡
     const coverImg = document.createElement('img');
     coverImg.className = 'rd-book-cover';
-    coverImg.src = curBook?.coverUrl || './books/grade3a/page_01.jpg';
+    const slugMatch = curBook?.id.match(/^builtin-book-(grade\d+[ab])$/);
+    coverImg.src = slugMatch ? `./books/${slugMatch[1]}/page_01.jpg` : './books/grade3a/page_01.jpg';
     coverImg.alt = curBook?.title || '教材封面';
 
     const readNowBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '📖 开始点读');

@@ -70,10 +70,27 @@ function writeProgressMap(map: Record<string, WordProgressRecord>): void {
   }
 }
 
-/** 获取指定教材的单词列表（优先匹配 2022 课标 13 册分单元词库，再回退旧版） */
+const GRADE_BOOK_ID_TO_NAME: Record<string, string> = {
+  'builtin-book-grade3a': '三年级上册',
+  'builtin-book-grade3b': '三年级下册',
+  'builtin-book-grade4a': '四年级上册',
+  'builtin-book-grade4b': '四年级下册',
+  'builtin-book-grade5a': '五年级上册',
+  'builtin-book-grade5b': '五年级下册',
+  'builtin-book-grade6a': '六年级上册',
+  'builtin-book-grade6b': '六年级下册',
+  'builtin-book-grade7a': '七年级上册',
+  'builtin-book-grade7b': '七年级下册',
+  'builtin-book-grade8a': '八年级上册',
+  'builtin-book-grade8b': '八年级下册',
+  'builtin-book-grade9a': '九年级上册',
+};
+
+/** 获取指定教材的单词列表（优先匹配 2022 课标 13 册实册与分单元词库） */
 export function getBookWords(bookId: string): StudyWordItem[] {
+  const mappedName = GRADE_BOOK_ID_TO_NAME[bookId];
   const matched2022 = JIJIAO_2022_GRADES.find(
-    (g) => bookId === `builtin-2022-${g.name}` || bookId.includes(g.name),
+    (g) => (mappedName && g.name === mappedName) || bookId === `builtin-2022-${g.name}` || bookId.includes(g.name),
   );
   if (matched2022) {
     return matched2022.allWords.map((w, idx) => {
@@ -89,37 +106,21 @@ export function getBookWords(bookId: string): StudyWordItem[] {
     });
   }
 
-  if (bookId.includes('grade3a') || bookId.includes('sample-3a')) {
-    const g3a = JIJIAO_2022_GRADES[0];
-    if (g3a) {
-      return g3a.allWords.map((w, idx) => {
-        const detail = lookupWordLocal(w.word);
-        return {
-          id: `${bookId}-${idx}`,
-          bookId,
-          unit: w.unit,
-          en: w.word,
-          phonetic: detail.phonetic,
-          zh: w.meaning,
-        };
-      });
-    }
+  const fallback = JIJIAO_2022_GRADES[0];
+  if (fallback) {
+    return fallback.allWords.map((w, idx) => {
+      const detail = lookupWordLocal(w.word);
+      return {
+        id: `${bookId}-${idx}`,
+        bookId,
+        unit: w.unit,
+        en: w.word,
+        phonetic: detail.phonetic,
+        zh: w.meaning,
+      };
+    });
   }
-
-  const targetId = bookId.includes('8a') || bookId.includes('八年级上') ? 'builtin-jj-8a' : 'builtin-jj-3a';
-  const list = SAMPLE_LISTS.find((l) => l.id === targetId) || SAMPLE_LISTS[0];
-  return list.words.map((w, idx) => {
-    const unitNum = Math.floor(idx / 15) + 1;
-    const detail = lookupWordLocal(w.en);
-    return {
-      id: `${bookId}-${idx}`,
-      bookId,
-      unit: `Unit ${unitNum}`,
-      en: w.en,
-      phonetic: detail.phonetic,
-      zh: w.zh,
-    };
-  });
+  return [];
 }
 
 export function getWordProgress(bookId: string, en: string): WordProgressRecord | null {

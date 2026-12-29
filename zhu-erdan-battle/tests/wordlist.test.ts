@@ -98,37 +98,26 @@ describe('validateForBattle', () => {
 });
 
 describe('SAMPLE_LISTS', () => {
-  it('has 19 Jijiao elementary and junior high builtin lists', () => {
-    const legacy = SAMPLE_LISTS.filter((list) => !list.id.startsWith('builtin-jj-3start-'));
-    expect(legacy).toHaveLength(19);
-    for (const list of legacy) {
-      expect(list.id.slice(0, 8)).toBe('builtin-');
+  it('contains only 2022 curriculum lists (97 sets) with zero legacy one-start entries', () => {
+    expect(SAMPLE_LISTS).toHaveLength(97);
+    for (const list of SAMPLE_LISTS) {
+      expect(list.id.startsWith('builtin-jj2022-')).toBe(true);
       expect(list.builtin).toBe(true);
       expect(list.createdAt).toBe(0);
-      expect(list.words.length).toBeGreaterThanOrEqual(40);
+      expect(list.name).not.toContain('一起点');
+      expect(list.unit).not.toContain('一年级起点');
       expect(validateForBattle(list.words)).toBeNull();
     }
-    expect(SAMPLE_LISTS[0].name).toBe('冀教版小学汇总（1-6年级）');
-    expect(SAMPLE_LISTS[1].name).toBe('冀教版初中汇总（7-9年级）');
-    const elem = SAMPLE_LISTS.find((l) => l.id === 'builtin-jj-elem-all')!;
+    const elem = SAMPLE_LISTS.find((l) => l.id === 'builtin-jj2022-elem-all')!;
     expect(elem.grade).toBe('小学');
-    const junior = SAMPLE_LISTS.find((l) => l.id === 'builtin-jj-junior-all')!;
+    const junior = SAMPLE_LISTS.find((l) => l.id === 'builtin-jj2022-junior-all')!;
     expect(junior.grade).toBe('初中');
   });
 
-  it('offers one original three-start book without changing the legacy course numbering', () => {
-    const practiceLists = SAMPLE_LISTS.filter((list) => list.id.startsWith('builtin-jj-3start-'));
-    expect(practiceLists.map((list) => list.id)).toEqual(['builtin-jj-3start-2024-3a-practice']);
-    const practice = practiceLists[0];
-    expect(practice.name).toContain('原创练习');
-    expect(practice.unit).toContain('非随课完整词表');
-    expect(validateForBattle(practice.words)).toBeNull();
-    expect(new Set(practice.words.map((word) => word.zh)).size).toBe(practice.words.length);
-    expect(parseWordText(serializeWords(practice.words)).words).toEqual(practice.words);
-
+  it('exposes all 97 sets in Duolingo Jijiao units without legacy one-start entries', () => {
     const units = getJijiaoUnits();
-    const practiceUnit = units.find((unit) => unit.id === `duo-jj-${practice.id}`);
-    expect(practiceUnit?.words).toEqual(practice.words);
-    expect(units.find((unit) => unit.id === 'duo-jj-builtin-jj-1a')?.title).toContain('Unit 3 ·');
+    expect(units).toHaveLength(97);
+    expect(units.some((u) => u.title.includes('一起点'))).toBe(false);
+    expect(units[0].title).toContain('Unit 1 ·');
   });
 });

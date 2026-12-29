@@ -1,6 +1,20 @@
-import { JIJIAO_2022_GRADES } from '../data/jijiao2022Catalog';
-
 // 课本点读专用 IndexedDB 数据层（遵循总架构师数据契约：books / pages / hotspots / assets / progress）
+
+export interface ReaderUnitAudio {
+  file: string;
+  title: string;
+  lesson: number;
+  page: number;
+}
+
+export interface ReaderUnitInfo {
+  unit: number;
+  label: string;
+  title: string;
+  startPage: number;
+  endPage: number;
+  audios: ReaderUnitAudio[];
+}
 
 export interface ReaderBook {
   id: string;
@@ -9,11 +23,17 @@ export interface ReaderBook {
   grade: string;
   term: string;
   revision: string;
-  coverUrl?: string;
   sourceAssetId?: string;
+  wordsStartPage?: number;
+  units?: ReaderUnitInfo[];
   schemaVersion: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface ReaderPageAudio {
+  title: string;
+  url: string;
 }
 
 export interface ReaderPage {
@@ -24,6 +44,7 @@ export interface ReaderPage {
   imageAssetId?: string;
   imageUrl?: string;
   lessonAudioUrl?: string;
+  pageAudios?: ReaderPageAudio[];
   pdfPageNo?: number;
   width: number;
   height: number;
@@ -241,14 +262,47 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
     if (!res.ok) return;
     const data = await res.json();
     const books = await listBooks();
-    const existing = books.find((b) => b.id === data.id);
-    const targetVer = Number(data.schemaVersion) || 1;
-    if (existing && (existing.schemaVersion || 1) >= targetVer) return;
-    if (existing) {
-      await deleteBookCascade(data.id);
+    const baseDir = manifestUrl.replace(/\/[^/]+$/, '');
+    const existingBook = books.find((b) => b.id === data.id);
+
+    if (existingBook) {
+      // 若旧版已初始化过但缺少单元分类或单元/课文音频映射，自动补全元数据而不覆盖用户热点
+      const manifestUnits: ReaderUnitInfo[] | undefined = Array.isArray(data.units) ? data.units : undefined;
+      const manifestWordsPage: number | undefined = typeof data.wordsStartPage === 'number' ? data.wordsStartPage : undefined;
+      const existingUnitAudioCount = (existingBook.units || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
+      const manifestUnitAudioCount = (manifestUnits || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
+      if (
+        (!existingBook.units && manifestUnits) ||
+        (!existingBook.wordsStartPage && manifestWordsPage) ||
+        existingUnitAudioCount !== manifestUnitAudioCount
+      ) {
+        existingBook.units = manifestUnits;
+        existingBook.wordsStartPage = manifestWordsPage;
+        await saveBook(existingBook);
+      }
+
+      const existingPages = await getPagesByBook(data.id);
+      const needsAudioSync =
+        existingPages.length > 0 &&
+        !existingPages.some((p) => Boolean(p.lessonAudioUrl)) &&
+        (data.pages || []).some((p: any) => Boolean(p.lessonAudio));
+      if (needsAudioSync) {
+        const byPos = new Map<number, any>();
+        for (const mp of data.pages || []) byPos.set(mp.position, mp);
+        for (const ep of existingPages) {
+          const mp = byPos.get(ep.position);
+          if (mp && (mp.lessonAudio || (mp.audios && mp.audios.length))) {
+            ep.lessonAudioUrl = mp.lessonAudio ? `${baseDir}/audio/${mp.lessonAudio}` : undefined;
+            ep.pageAudios = Array.isArray(mp.audios)
+              ? mp.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
+              : undefined;
+            await savePage(ep);
+          }
+        }
+      }
+      return;
     }
 
-    const baseDir = manifestUrl.replace(/\/[^/]+$/, '');
     const now = Date.now();
     await saveBook({
       id: data.id,
@@ -257,13 +311,18 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
       grade: data.grade || '三年级',
       term: data.term || '上册',
       revision: data.revision || '内置课件',
-      coverUrl: data.cover ? `${baseDir}/${data.cover}` : undefined,
-      schemaVersion: targetVer,
+      wordsStartPage: typeof data.wordsStartPage === 'number' ? data.wordsStartPage : undefined,
+      units: Array.isArray(data.units) ? data.units : undefined,
+      schemaVersion: 1,
       createdAt: now,
       updatedAt: now + 1000,
     });
+
     for (const p of data.pages || []) {
       const pageId = `${data.id}-p${p.position}`;
+      const pageAudios: ReaderPageAudio[] | undefined = Array.isArray(p.audios)
+        ? p.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
+        : undefined;
       await savePage({
         id: pageId,
         bookId: data.id,
@@ -271,6 +330,7 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
         label: p.label,
         imageUrl: `${baseDir}/${p.image}`,
         lessonAudioUrl: p.lessonAudio ? `${baseDir}/audio/${p.lessonAudio}` : undefined,
+        pageAudios,
         width: p.width || 860,
         height: p.height || 1100,
         rotation: 0,
@@ -294,6 +354,87 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
     }
   } catch {
     // 忽略预置失败，不影响用户自行导入课件
+  }
+}
+
+const EMPTY_BOOK_ID_MAP: Record<string, string> = {
+  'builtin-2022-三年级上册': 'builtin-book-grade3a',
+  'builtin-2022-三年级下册': 'builtin-book-grade3b',
+  'builtin-2022-四年级上册': 'builtin-book-grade4a',
+  'builtin-2022-四年级下册': 'builtin-book-grade4b',
+  'builtin-2022-五年级上册': 'builtin-book-grade5a',
+  'builtin-2022-五年级下册': 'builtin-book-grade5b',
+  'builtin-2022-六年级上册': 'builtin-book-grade6a',
+  'builtin-2022-六年级下册': 'builtin-book-grade6b',
+  'builtin-2022-七年级上册': 'builtin-book-grade7a',
+  'builtin-2022-七年级下册': 'builtin-book-grade7b',
+  'builtin-2022-八年级上册': 'builtin-book-grade8a',
+  'builtin-2022-八年级下册': 'builtin-book-grade8b',
+  'builtin-2022-九年级上册': 'builtin-book-grade9a',
+};
+
+export async function migrateLegacyEmptyBooks(): Promise<void> {
+  try {
+    const books = await listBooks();
+    for (const b of books) {
+      const mapped = EMPTY_BOOK_ID_MAP[b.id];
+      if (!mapped) continue;
+      const pages = await getPagesByBook(b.id);
+      if (pages.length === 0) {
+        const db = await openDb();
+        await txDelete(db, 'books', b.id);
+      }
+    }
+    const curKey = 'zhu-erdan-reader-current-book-v1';
+    const cur = localStorage.getItem(curKey);
+    if (cur && EMPTY_BOOK_ID_MAP[cur]) {
+      localStorage.setItem(curKey, EMPTY_BOOK_ID_MAP[cur]);
+    }
+    const progKey = 'zhu-erdan-reader-word-progress-v1';
+    const rawProg = localStorage.getItem(progKey);
+    if (rawProg) {
+      const progMap = JSON.parse(rawProg) as Record<string, { bookId?: string }>;
+      let changed = false;
+      const nextMap: Record<string, any> = {};
+      for (const [k, rec] of Object.entries(progMap)) {
+        if (rec?.bookId && EMPTY_BOOK_ID_MAP[rec.bookId]) {
+          const newBookId = EMPTY_BOOK_ID_MAP[rec.bookId];
+          const newKey = k.replace(`${rec.bookId}::`, `${newBookId}::`);
+          nextMap[newKey] = { ...rec, bookId: newBookId };
+          changed = true;
+        } else {
+          nextMap[k] = rec;
+        }
+      }
+      if (changed) localStorage.setItem(progKey, JSON.stringify(nextMap));
+    }
+  } catch {
+    // 忽略迁移异常，保留旧数据
+  }
+}
+
+/** 从 books/index.json 批量初始化全部内置课件 */
+export async function ensureAllBuiltinBooks(indexUrl = './books/index.json'): Promise<void> {
+  await migrateLegacyEmptyBooks();
+  try {
+    const res = await fetch(indexUrl);
+    if (!res.ok) {
+      await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+      return;
+    }
+    const data = await res.json();
+    const list: Array<{ manifest?: string }> = Array.isArray(data?.books) ? data.books : [];
+    if (!list.length) {
+      await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+      return;
+    }
+    for (const item of list) {
+      if (item.manifest) {
+        await ensureBuiltinManifestBook(item.manifest);
+      }
+    }
+  } catch {
+    await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
   }
 }
 
@@ -385,28 +526,6 @@ export async function ensureSampleBook(): Promise<void> {
       textZh: b.zh,
       order: i + 1,
       reviewStatus: 'verified',
-    });
-  }
-}
-
-export async function ensureAll2022Books(): Promise<void> {
-  const existing = await listBooks();
-  const existingIds = new Set(existing.map((b) => b.id));
-  const now = Date.now();
-  for (const gb of JIJIAO_2022_GRADES) {
-    const id = `builtin-2022-${gb.name}`;
-    if (existingIds.has(id)) continue;
-    await saveBook({
-      id,
-      title: `冀教版 · ${gb.name}`,
-      edition: '冀教版（2022课标）',
-      grade: gb.stage,
-      term: gb.name,
-      revision: '2022课标修订',
-      coverUrl: './books/grade3a/page_01.jpg',
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
     });
   }
 }
