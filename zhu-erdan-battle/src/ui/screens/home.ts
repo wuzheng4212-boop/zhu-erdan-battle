@@ -25,6 +25,7 @@ export const mountHome: MountFn = (root, ctx) => {
   const p2 = CHARACTERS[ctx.settings.chars.p2];
 
   const muteBtn = h('button', { class: 'icon-btn', type: 'button', title: '静音' }, ctx.settings.muted ? '🔇' : '🔊');
+  const bgmBtn = h('button', { class: 'icon-btn', type: 'button', title: '背景音乐与环境音开关', style: 'width:auto;padding:0 12px;font-size:16px;' }, ctx.settings.bgm ? '🎵 背景音:开' : '🎵 背景音:关');
   const fsBtn = h('button', { class: 'icon-btn', type: 'button', title: '全屏' }, '⛶');
   onTap(muteBtn, () => {
     const next = !ctx.settings.muted;
@@ -32,6 +33,12 @@ export const mountHome: MountFn = (root, ctx) => {
     ctx.updateSettings({ muted: next });
     if (!next) ctx.audio.play('tap');
     muteBtn.textContent = next ? '🔇' : '🔊';
+  });
+  onTap(bgmBtn, () => {
+    ctx.audio.play('tap');
+    const next = !ctx.settings.bgm;
+    ctx.updateSettings({ bgm: next });
+    bgmBtn.textContent = next ? '🎵 背景音:开' : '🎵 背景音:关';
   });
   onTap(fsBtn, () => {
     ctx.audio.play('tap');
@@ -177,7 +184,7 @@ export const mountHome: MountFn = (root, ctx) => {
   });
 
   root.appendChild(
-    h('div', { class: 'sc-home-tools' }, muteBtn, fsBtn),
+    h('div', { class: 'sc-home-tools' }, bgmBtn, muteBtn, fsBtn),
   );
   root.appendChild(p1Box);
   root.appendChild(p2Box);

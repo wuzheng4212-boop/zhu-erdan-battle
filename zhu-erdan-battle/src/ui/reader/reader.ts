@@ -1,4 +1,5 @@
 import type { MountFn } from '../../app';
+import { speakWord } from '../../audio/speech';
 import { recordMistake } from '../../core/mistakes';
 import {
   deleteBookCascade,
@@ -30,8 +31,52 @@ import {
 } from '../../core/readerImport';
 import { importBooksZipBundle } from '../../core/zipBookImport';
 import { makeOriginalBookCoverDataUrl } from '../../data/booksCatalogMeta';
+import { JIJIAO_2022_IPA_MAP } from '../../data/jijiao2022IpaMap';
 import { lookupWordLocal } from '../../data/wordDict';
 import { h, onTap } from '../common/dom';
+
+const KEY_READER_SHOW_ZH = 'zhu-erdan-reader-show-zh-v1';
+function loadShowZh(): boolean {
+  try {
+    return localStorage.getItem(KEY_READER_SHOW_ZH) !== '0';
+  } catch {
+    return true;
+  }
+}
+function saveShowZh(v: boolean): void {
+  try {
+    localStorage.setItem(KEY_READER_SHOW_ZH, v ? '1' : '0');
+  } catch {}
+}
+
+function isOcrNoise(text: string): boolean {
+  const t = text.trim();
+  if (!t || !/[A-Za-z]{2,}/.test(t)) return true;
+  if (/^(page\s*)?\d+$/i.test(t)) return true;
+  return false;
+}
+
+function extractKeyWordsForSentence(sentence: string): Array<{ en: string; ipa: string; zh: string }> {
+  const tokens = sentence.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
+  const seen = new Set<string>();
+  const out: Array<{ en: string; ipa: string; zh: string }> = [];
+  for (const raw of tokens) {
+    const k = raw.toLowerCase();
+    if (k.length < 2 || seen.has(k)) continue;
+    seen.add(k);
+    const ipaHit = JIJIAO_2022_IPA_MAP[k];
+    if (ipaHit) {
+      out.push({ en: ipaHit.w || raw, ipa: ipaHit.ipa, zh: ipaHit.zh });
+    } else {
+      const local = lookupWordLocal(raw);
+      if (local.zh && local.zh !== '暂无释义') {
+        out.push({ en: raw, ipa: local.phonetic || '', zh: local.zh });
+      }
+    }
+    if (out.length >= 6) break;
+  }
+  return out;
+}
 
 export const mountReader: MountFn = (root, ctx) => {
   root.classList.add('sc-reader');
@@ -41,7 +86,7 @@ export const mountReader: MountFn = (root, ctx) => {
   let editMode = false;
   let zoomed = false;
   let showBilingualPanel = true;
-  let showZhTranslation = true;
+  let showZhTranslation = loadShowZh();
   let currentObjectUrl: string | null = null;
   let statusMsg = '';
   type ShelfGrade = 'all' | '三年级' | '四年级' | '五年级' | '六年级' | '七年级' | '八年级' | '九年级';
@@ -493,12 +538,25 @@ export const mountReader: MountFn = (root, ctx) => {
       });
       onTap(stopBtn, () => player.stop());
 
+      const bgmBtn = h(
+        'button',
+        { class: `rd-btn${ctx.settings.bgm ? ' rd-btn-primary' : ''}`, type: 'button' },
+        ctx.settings.bgm ? '🎵 背景音:开' : '🎵 背景音:关',
+      );
+      onTap(bgmBtn, () => {
+        ctx.audio.play('tap');
+        const next = !ctx.settings.bgm;
+        ctx.updateSettings({ bgm: next });
+        bgmBtn.textContent = next ? '🎵 背景音:开' : '🎵 背景音:关';
+        bgmBtn.className = `rd-btn${next ? ' rd-btn-primary' : ''}`;
+      });
+
       const topbar = h('div', { class: 'rd-topbar' },
         h('div', { class: 'rd-top-group' },
           backShelfBtn,
           h('div', { class: 'rd-title' }, `${book.title} (${pageIndex + 1}/${pages.length})`),
         ),
-        h('div', { class: 'rd-top-group' }, lessonAudioBtn, playAllBtn, stopBtn, unitAudioBtn, bilingualBtn, zoomBtn, flipBtn, editBtn),
+        h('div', { class: 'rd-top-group' }, lessonAudioBtn, playAllBtn, stopBtn, unitAudioBtn, bilingualBtn, zoomBtn, flipBtn, bgmBtn, editBtn),
       );
 
       // 单元分类导航条（目录 + Unit 1..N + 单词表）
@@ -859,59 +917,99 @@ export const mountReader: MountFn = (root, ctx) => {
         }
       }
 
-      // 右侧：本页中英文句子列表（带中文对照开关与每句播放）
+      // 右侧：本页中英文句子列表（带持久化中文注释开关、每句重点词+IPA+独立发音）
       let bilingualPanelEl: HTMLElement | null = null;
       const renderBilingualPanel = () => {
         if (!bilingualPanelEl) return;
         bilingualPanelEl.innerHTML = '';
         const zhToggleBtn = h(
           'button',
-          { class: `rd-btn${showZhTranslation ? ' rd-btn-primary' : ''}`, type: 'button', style: 'padding:6px 12px;font-size:16px;' },
-          showZhTranslation ? '中文对照：开' : '中文对照：关',
+          { class: `rd-btn rd-zh-toggle${showZhTranslation ? ' rd-btn-primary' : ''}`, type: 'button', style: 'padding:6px 12px;font-size:16px;' },
+          showZhTranslation ? '中文注释：开' : '中文注释：关',
         );
         onTap(zhToggleBtn, () => {
           showZhTranslation = !showZhTranslation;
+          saveShowZh(showZhTranslation);
           renderBilingualPanel();
+        });
+        const sorted = hotspots.slice().sort((a, b) => a.order - b.order);
+        const seenTexts = new Set<string>();
+        const cleanList = sorted.filter((hs) => {
+          if (isOcrNoise(hs.textEn)) return false;
+          const k = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
+          if (seenTexts.has(k)) return false;
+          seenTexts.add(k);
+          return true;
         });
         bilingualPanelEl.appendChild(
           h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;' },
-            h('strong', { style: 'font-size:21px;color:#0f172a;' }, `📝 本页中英文 (${hotspots.length})`),
+            h('strong', { style: 'font-size:21px;color:#0f172a;' }, `📝 本页中英文 (${cleanList.length})`),
             zhToggleBtn,
           ),
         );
         const listWrap = h('div', { class: 'rd-bilingual-list' });
-        if (!hotspots.length) {
+        if (!cleanList.length) {
           listWrap.appendChild(h('div', { class: 'rd-unit-aud-empty' }, '本页暂无点读文本热区，可点击上方“✏️ 家长标注”添加或播放整课原声。'));
         } else {
-          const sorted = hotspots.slice().sort((a, b) => a.order - b.order);
-          for (const hs of sorted) {
+          for (const hs of cleanList) {
             const isSel = selectedHotspot?.id === hs.id;
             const isSingleWord = hs.type === 'word' || !hs.textEn.trim().includes(' ');
-            const dictZh = isSingleWord ? lookupWordLocal(hs.textEn).zh : '';
+            const dictEntry = isSingleWord ? JIJIAO_2022_IPA_MAP[hs.textEn.trim().toLowerCase()] : undefined;
+            const dictZh = isSingleWord ? (dictEntry?.zh || lookupWordLocal(hs.textEn).zh) : '';
             const resolvedZh = hs.textZh?.trim() || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
             const missingZh = !resolvedZh;
+
+            const keyWords = isSingleWord ? [] : extractKeyWordsForSentence(hs.textEn);
+            const wordChipsEl = keyWords.length
+              ? h(
+                  'div',
+                  { class: 'rd-word-chips' },
+                  ...keyWords.map((kw) => {
+                    const chip = h(
+                      'button',
+                      { class: 'rd-word-chip', type: 'button', title: `点击单独朗读 ${kw.en}` },
+                      h('span', { class: 'rd-word-en' }, kw.en),
+                      kw.ipa ? h('span', { class: 'rd-word-ipa' }, kw.ipa) : null,
+                      showZhTranslation && kw.zh ? h('span', { class: 'rd-word-zh' }, kw.zh) : null,
+                      h('span', { class: 'rd-word-spk' }, '🔊'),
+                    );
+                    onTap(chip, (e) => {
+                      e.stopPropagation();
+                      player.stop();
+                      subEnEl.textContent = kw.ipa ? `${kw.en}  ${kw.ipa}` : kw.en;
+                      subZhEl.textContent = showZhTranslation ? (kw.zh || '暂无词条释义') : '';
+                      speakWord(kw.en, ctx.settings.muted);
+                    });
+                    return chip;
+                  }),
+                )
+              : null;
 
             const playBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:6px 12px;font-size:16px;flex-shrink:0;' }, '🔊');
             const row = h(
               'div',
               { class: `rd-sentence-item${isSel ? ' is-active' : ''}` },
               h('div', { style: 'flex:1;min-width:0;' },
-                h('div', { class: 'rd-sentence-en' }, hs.textEn),
+                h('div', { class: 'rd-sentence-en' }, hs.textEn, isSingleWord && dictEntry?.ipa ? h('span', { class: 'rd-word-ipa', style: 'margin-left:8px;' }, dictEntry.ipa) : null),
                 ...(showZhTranslation
                   ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}` }, missingZh ? (isSingleWord ? '暂无词条释义' : '暂无整句译文') : resolvedZh)]
                   : []),
+                wordChipsEl,
               ),
               playBtn,
             );
             const triggerPlay = () => {
               selectedHotspot = hs;
               subEnEl.textContent = hs.textEn;
-              subZhEl.textContent = resolvedZh || (isSingleWord ? '暂无词条释义' : '暂无整句译文');
+              subZhEl.textContent = showZhTranslation ? (resolvedZh || (isSingleWord ? '暂无词条释义' : '暂无整句译文')) : '';
               renderHotspots();
               renderBilingualPanel();
               player.playHotspot(hs, ctx.settings.muted);
             };
-            onTap(playBtn, triggerPlay);
+            onTap(playBtn, (e) => {
+              e.stopPropagation();
+              triggerPlay();
+            });
             onTap(row, triggerPlay);
             listWrap.appendChild(row);
           }

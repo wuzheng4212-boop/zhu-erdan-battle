@@ -1,6 +1,6 @@
 // 课本点读导入与 PDF 按需渲染 / 文字层草稿提取 / 语音队列播放器
 import type * as PdfjsType from 'pdfjs-dist';
-import { speakWord } from '../audio/speech';
+import { speakWord, stopSpeech } from '../audio/speech';
 import {
   getAsset,
   getHotspotsByPage,
@@ -300,9 +300,7 @@ export class ReaderAudioPlayer {
       URL.revokeObjectURL(this.currentUrl);
       this.currentUrl = null;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeech();
     if (this.pendingResolve) {
       const res = this.pendingResolve;
       this.pendingResolve = null;
@@ -359,7 +357,7 @@ export class ReaderAudioPlayer {
       }
     }
 
-    // 无配套录音时：走设备即时朗读 / 在线美音，按语音结束事件或估算时长推进
+    // 无配套录音时：走离线 TTS / 设备即时朗读，按实际结束回调推进
     await new Promise<void>((resolve) => {
       this.pendingResolve = resolve;
       let timer = 0;
@@ -368,8 +366,8 @@ export class ReaderAudioPlayer {
         if (this.pendingResolve === resolve) this.pendingResolve = null;
         resolve();
       };
-      speakWord(hs.textEn, muted);
-      timer = window.setTimeout(finish, Math.min(4200, Math.max(1400, hs.textEn.length * 95)));
+      speakWord(hs.textEn, muted, finish);
+      timer = window.setTimeout(finish, Math.min(6000, Math.max(2200, hs.textEn.length * 110)));
     });
   }
 
