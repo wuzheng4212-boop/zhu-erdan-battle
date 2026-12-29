@@ -270,41 +270,43 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
     const existingBook = books.find((b) => b.id === data.id);
 
     if (existingBook) {
-      // 若旧版已初始化过但缺少单元分类或单元/课文音频映射，自动补全元数据而不覆盖用户热点
-      const manifestUnits: ReaderUnitInfo[] | undefined = Array.isArray(data.units) ? data.units : undefined;
-      const manifestWordsPage: number | undefined = typeof data.wordsStartPage === 'number' ? data.wordsStartPage : undefined;
-      const existingUnitAudioCount = (existingBook.units || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
-      const manifestUnitAudioCount = (manifestUnits || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
-      if (
-        (!existingBook.units && manifestUnits) ||
-        (!existingBook.wordsStartPage && manifestWordsPage) ||
-        existingUnitAudioCount !== manifestUnitAudioCount
-      ) {
-        existingBook.units = manifestUnits;
-        existingBook.wordsStartPage = manifestWordsPage;
-        await saveBook(existingBook);
-      }
-
       const existingPages = await getPagesByBook(data.id);
-      const needsAudioSync =
-        existingPages.length > 0 &&
-        !existingPages.some((p) => Boolean(p.lessonAudioUrl)) &&
-        (data.pages || []).some((p: any) => Boolean(p.lessonAudio));
-      if (needsAudioSync) {
-        const byPos = new Map<number, any>();
-        for (const mp of data.pages || []) byPos.set(mp.position, mp);
-        for (const ep of existingPages) {
-          const mp = byPos.get(ep.position);
-          if (mp && (mp.lessonAudio || (mp.audios && mp.audios.length))) {
-            ep.lessonAudioUrl = mp.lessonAudio ? `${baseDir}/audio/${mp.lessonAudio}` : undefined;
-            ep.pageAudios = Array.isArray(mp.audios)
-              ? mp.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
-              : undefined;
-            await savePage(ep);
+      if (existingPages.length > 0) {
+        // 若旧版已初始化过但缺少单元分类或单元/课文音频映射，自动补全元数据而不覆盖用户热点
+        const manifestUnits: ReaderUnitInfo[] | undefined = Array.isArray(data.units) ? data.units : undefined;
+        const manifestWordsPage: number | undefined = typeof data.wordsStartPage === 'number' ? data.wordsStartPage : undefined;
+        const existingUnitAudioCount = (existingBook.units || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
+        const manifestUnitAudioCount = (manifestUnits || []).reduce((acc, u) => acc + (u.audios?.length || 0), 0);
+        if (
+          (!existingBook.units && manifestUnits) ||
+          (!existingBook.wordsStartPage && manifestWordsPage) ||
+          existingUnitAudioCount !== manifestUnitAudioCount
+        ) {
+          existingBook.units = manifestUnits;
+          existingBook.wordsStartPage = manifestWordsPage;
+          await saveBook(existingBook);
+        }
+
+        const needsAudioSync =
+          !existingPages.some((p) => Boolean(p.lessonAudioUrl)) &&
+          (data.pages || []).some((p: any) => Boolean(p.lessonAudio));
+        if (needsAudioSync) {
+          const byPos = new Map<number, any>();
+          for (const mp of data.pages || []) byPos.set(mp.position, mp);
+          for (const ep of existingPages) {
+            const mp = byPos.get(ep.position);
+            if (mp && (mp.lessonAudio || (mp.audios && mp.audios.length))) {
+              ep.lessonAudioUrl = mp.lessonAudio ? `${baseDir}/audio/${mp.lessonAudio}` : undefined;
+              ep.pageAudios = Array.isArray(mp.audios)
+                ? mp.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
+                : undefined;
+              await savePage(ep);
+            }
           }
         }
+        return;
       }
-      return;
+      // 1.0.1 占位册（0 页）升级为实册时，继续向下写入真实页图与音频映射
     }
 
     const now = Date.now();
@@ -318,7 +320,7 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
       wordsStartPage: typeof data.wordsStartPage === 'number' ? data.wordsStartPage : undefined,
       units: Array.isArray(data.units) ? data.units : undefined,
       schemaVersion: 1,
-      createdAt: now,
+      createdAt: existingBook?.createdAt || now,
       updatedAt: now + 1000,
     });
 
