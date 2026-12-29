@@ -27,6 +27,8 @@ import {
   ReaderAudioPlayer,
   renderPageImageUrl,
 } from '../../core/readerImport';
+import { importBooksZipBundle } from '../../core/zipBookImport';
+import { makeOriginalBookCoverDataUrl } from '../../data/booksCatalogMeta';
 import { h, onTap } from '../common/dom';
 
 export const mountReader: MountFn = (root, ctx) => {
@@ -119,6 +121,10 @@ export const mountReader: MountFn = (root, ctx) => {
     const statusEl = h('div', { class: 'rd-status' }, statusMsg);
 
     // 隐藏文件选择器
+    const zipInput = document.createElement('input');
+    zipInput.type = 'file';
+    zipInput.accept = '.zip,application/zip,application/x-zip-compressed';
+    zipInput.style.display = 'none';
     const pdfInput = document.createElement('input');
     pdfInput.type = 'file';
     pdfInput.accept = 'application/pdf,.pdf';
@@ -131,13 +137,30 @@ export const mountReader: MountFn = (root, ctx) => {
     audioInput.accept = 'audio/*,.mp3,.wav,.m4a';
     audioInput.multiple = true;
 
-    const pdfBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '+ 上传 PDF 课本');
+    const zipBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '📦 导入本地课件 ZIP 包');
+    const pdfBtn = h('button', { class: 'rd-btn', type: 'button' }, '+ 上传 PDF 课本');
     const imgBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '+ 上传课本图片集');
     const audBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '🎵 上传配套 MP3 语音包');
 
+    onTap(zipBtn, () => zipInput.click());
     onTap(pdfBtn, () => pdfInput.click());
     onTap(imgBtn, () => imgInput.click());
     onTap(audBtn, () => audioInput.click());
+
+    zipInput.onchange = async () => {
+      const f = zipInput.files?.[0];
+      if (!f) return;
+      try {
+        statusEl.textContent = `正在按需解析本地课件包 ${f.name}...`;
+        const res = await importBooksZipBundle(f, (msg) => {
+          statusEl.textContent = msg;
+        });
+        statusMsg = `批量导入成功：${res.importedBooks} 册、${res.importedPages} 页、${res.importedAudios} 段音频（离线可用）`;
+        await renderShelf();
+      } catch (err) {
+        statusEl.textContent = '导入 ZIP 课件包失败：' + String(err);
+      }
+    };
 
     pdfInput.onchange = async () => {
       const f = pdfInput.files?.[0];
@@ -206,16 +229,46 @@ export const mountReader: MountFn = (root, ctx) => {
 
       const unitCnt = b.units?.length || 0;
       const audCnt = b.units ? b.units.reduce((acc, u) => acc + (u.audios?.length || 0), 0) : 0;
-      const metaText = unitCnt > 0
-        ? `${b.grade}${b.term} · ${unitCnt} 个单元 · ${audCnt > 0 ? `${audCnt} 段配套音频` : '支持 AI 点读'}`
-        : `版本：${b.revision || '标准'} · 创建于 ${new Date(b.createdAt).toLocaleDateString()}`;
+      const isImported = b.revision !== '待导入课件媒体';
+      const isSample = b.id === 'builtin-sample-3a';
+      const metaText = !isImported
+        ? `${b.grade}${b.term} · 尚未导入本地页图与音频，请点击上方“📦 导入本地课件 ZIP 包”`
+        : unitCnt > 0
+          ? `${b.grade}${b.term} · ${unitCnt} 个单元 · ${audCnt > 0 ? `${audCnt} 段配套音频` : '暂无配套音频（支持 AI 点读）'}`
+          : `版本：${b.revision || '标准'} · 创建于 ${new Date(b.createdAt).toLocaleDateString()}`;
+
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-book-cover';
+      thumb.style.cssText = 'width:100px;height:132px;object-fit:cover;border-radius:12px;flex-shrink:0;';
+      thumb.alt = b.title;
+      thumb.src = makeOriginalBookCoverDataUrl({
+        title: b.title,
+        grade: b.grade,
+        term: b.term,
+        edition: b.edition,
+        imported: isImported,
+        audioCount: audCnt,
+      });
+      if (isImported) {
+        getPagesByBook(b.id)
+          .then(async (ps) => {
+            if (ps[0]) {
+              const url = await renderPageImageUrl(b, ps[0]);
+              if (url) thumb.src = url;
+            }
+          })
+          .catch(() => {});
+      }
 
       grid.appendChild(
-        h('div', { class: 'rd-book-card' },
-          h('div', { class: 'rd-book-badge' }, isLast ? `最近在学 · ${b.grade}${b.term}` : `${b.edition} · ${b.grade}${b.term}`),
-          h('div', { class: 'rd-book-title' }, b.title),
-          h('div', { class: 'rd-book-meta' }, metaText),
-          h('div', { class: 'rd-book-actions' }, openBtn, expBtn, delBtn),
+        h('div', { class: 'rd-book-card', style: 'flex-direction:row;align-items:center;gap:14px;' },
+          thumb,
+          h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;' },
+            h('div', { class: 'rd-book-badge' }, isSample ? '示例课本（单列）' : isLast ? `最近在学 · ${b.grade}${b.term}` : `${b.edition} · ${b.grade}${b.term}`),
+            h('div', { class: 'rd-book-title' }, b.title),
+            h('div', { class: 'rd-book-meta' }, metaText),
+            h('div', { class: 'rd-book-actions' }, openBtn, expBtn, delBtn),
+          ),
         ),
       );
     }
@@ -260,10 +313,15 @@ export const mountReader: MountFn = (root, ctx) => {
       }
     }
 
+    const gradeNote = (shelfGrade === '九年级' || shelfFilter === '初中')
+      ? h('div', { style: 'font-size:16px;color:#b45309;font-weight:700;padding:6px 12px;background:#fef3c7;border-radius:10px;' }, '提示：九年级下册暂缺课件，当前提供三年级上册至九年级上册共 13 册（其中五下、六下为旧版三起且无音频，七下为新版但无音频）。')
+      : null;
+
     const shelf = h('div', { class: 'rd-shelf' },
-      h('div', { class: 'rd-import-bar' }, pdfBtn, imgBtn, audBtn, statusEl),
+      h('div', { class: 'rd-import-bar' }, zipBtn, zipInput, pdfBtn, imgBtn, audBtn, statusEl),
       filterBar,
       gradeBar,
+      ...(gradeNote ? [gradeNote] : []),
       grid,
     );
 
@@ -273,7 +331,11 @@ export const mountReader: MountFn = (root, ctx) => {
 
   const openBook = async (book: ReaderBook) => {
     const pages = await getPagesByBook(book.id);
-    if (!pages.length) return;
+    if (!pages.length) {
+      statusMsg = `《${book.title}》尚未导入本地课件媒体，请点击“📦 导入本地课件 ZIP 包”选择整理好的课件包一次导入！`;
+      await renderShelf();
+      return;
+    }
 
     const prog = (await getAllProgress()).find((p) => p.bookId === book.id);
     let pageIndex = prog ? Math.max(0, pages.findIndex((p) => p.id === prog.lastPageId)) : 0;
@@ -314,8 +376,8 @@ export const mountReader: MountFn = (root, ctx) => {
       const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读本页');
       const pageAudios = page.pageAudios && page.pageAudios.length > 0
         ? page.pageAudios
-        : page.lessonAudioUrl
-          ? [{ title: '本课原声', url: page.lessonAudioUrl }]
+        : (page.lessonAudioUrl || page.lessonAudioAssetId)
+          ? [{ title: '本课原声', url: page.lessonAudioUrl || '', assetId: page.lessonAudioAssetId }]
           : [];
       let audioPickerEl: HTMLElement | null = null;
       if (pageAudios.length === 1) {
@@ -334,7 +396,8 @@ export const mountReader: MountFn = (root, ctx) => {
               textZh: '本课原声课文录音',
               order: 0,
               reviewStatus: 'verified',
-              audioUrl: only.url,
+              audioUrl: only.url || undefined,
+              audioAssetId: only.assetId || (only.url ? undefined : `${book.id}-aud-${only.title}`),
             },
             ctx.settings.muted,
           );
@@ -362,7 +425,8 @@ export const mountReader: MountFn = (root, ctx) => {
                 textZh: '本课原声课文录音',
                 order: 0,
                 reviewStatus: 'verified',
-                audioUrl: au.url,
+                audioUrl: au.url || undefined,
+                audioAssetId: au.assetId || (au.url ? undefined : `${book.id}-aud-${au.title}`),
               },
               ctx.settings.muted,
             );
@@ -761,7 +825,8 @@ export const mountReader: MountFn = (root, ctx) => {
                       textZh: '本课原声课文录音',
                       order: 0,
                       reviewStatus: 'verified',
-                      audioUrl: `${bookBaseDir}/audio/${au.file}`,
+                      audioUrl: bookBaseDir ? `${bookBaseDir}/audio/${au.file}` : undefined,
+                      audioAssetId: bookBaseDir ? undefined : `${book.id}-aud-${au.file}`,
                     },
                     ctx.settings.muted,
                   );

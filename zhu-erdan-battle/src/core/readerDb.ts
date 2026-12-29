@@ -1,3 +1,5 @@
+import { BOOKS_CATALOG_META } from '../data/booksCatalogMeta';
+
 // 课本点读专用 IndexedDB 数据层（遵循总架构师数据契约：books / pages / hotspots / assets / progress）
 
 export interface ReaderUnitAudio {
@@ -34,6 +36,7 @@ export interface ReaderBook {
 export interface ReaderPageAudio {
   title: string;
   url: string;
+  assetId?: string;
 }
 
 export interface ReaderPage {
@@ -44,6 +47,7 @@ export interface ReaderPage {
   imageAssetId?: string;
   imageUrl?: string;
   lessonAudioUrl?: string;
+  lessonAudioAssetId?: string;
   pageAudios?: ReaderPageAudio[];
   pdfPageNo?: number;
   width: number;
@@ -413,19 +417,42 @@ export async function migrateLegacyEmptyBooks(): Promise<void> {
   }
 }
 
-/** 从 books/index.json 批量初始化全部内置课件 */
+/** 确保 13 册纯元数据占位书目存在（不含任何教材图片或音频），等待用户导入本地 ZIP */
+export async function ensureCatalogMetadataBooks(): Promise<void> {
+  const existing = await listBooks();
+  const byId = new Map(existing.map((b) => [b.id, b]));
+  const now = Date.now();
+  for (let i = 0; i < BOOKS_CATALOG_META.length; i++) {
+    const m = BOOKS_CATALOG_META[i];
+    if (byId.has(m.id)) continue;
+    await saveBook({
+      id: m.id,
+      title: m.title,
+      edition: m.edition,
+      grade: m.grade,
+      term: m.term,
+      revision: '待导入课件媒体',
+      wordsStartPage: m.wordsStartPage,
+      schemaVersion: 1,
+      createdAt: now + i,
+      updatedAt: now + i,
+    });
+  }
+}
+
+/** 从 books/index.json 批量初始化全部内置课件；若无内置媒体则初始化 13 册纯元数据 */
 export async function ensureAllBuiltinBooks(indexUrl = './books/index.json'): Promise<void> {
   await migrateLegacyEmptyBooks();
   try {
     const res = await fetch(indexUrl);
     if (!res.ok) {
-      await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+      await ensureCatalogMetadataBooks();
       return;
     }
     const data = await res.json();
     const list: Array<{ manifest?: string }> = Array.isArray(data?.books) ? data.books : [];
     if (!list.length) {
-      await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+      await ensureCatalogMetadataBooks();
       return;
     }
     for (const item of list) {
@@ -434,13 +461,13 @@ export async function ensureAllBuiltinBooks(indexUrl = './books/index.json'): Pr
       }
     }
   } catch {
-    await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+    await ensureCatalogMetadataBooks();
   }
 }
 
 export async function ensureSampleBook(): Promise<void> {
   const existing = await listBooks();
-  if (existing.length > 0) return;
+  if (existing.some((b) => b.id === 'builtin-sample-3a')) return;
 
   // 创建原创合成示例页（不含任何第三方教材图片）
   const canvas = document.createElement('canvas');

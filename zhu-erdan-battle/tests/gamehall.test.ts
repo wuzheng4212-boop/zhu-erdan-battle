@@ -1,6 +1,9 @@
+import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { loadLists, loadSettings } from '../src/core/storage';
 import { getBookWords } from '../src/core/studyPlan';
+import { StreamingZipReader } from '../src/core/zipBookImport';
+import { BOOKS_CATALOG_META, makeOriginalBookCoverDataUrl } from '../src/data/booksCatalogMeta';
 import { buildSentencesForWords, JIJIAO_2022_GRADES, JIJIAO_2022_WORDLISTS } from '../src/data/jijiao2022Catalog';
 import { GAMES } from '../src/gamehall/games/registry';
 import { splitPhonicsChunks } from '../src/gamehall/ebbinghaus/engine';
@@ -48,5 +51,28 @@ describe('zhu-erdan-battle gamehall & 2022 curriculum integration', () => {
     const settings = loadSettings();
     expect(settings.lastListId).toBe('builtin-jj2022-3a-all');
     expect(lists.find((l) => l.id === settings.lastListId)?.words.length).toBeGreaterThan(0);
+  });
+
+  it('provides 13-book pure metadata, original covers, and streaming ZIP slice reader', async () => {
+    expect(BOOKS_CATALOG_META).toHaveLength(13);
+    const cover = makeOriginalBookCoverDataUrl({
+      title: '义务教育教科书·英语 三年级上册',
+      grade: '三年级',
+      term: '上册',
+      imported: false,
+    });
+    expect(cover.startsWith('data:image/svg+xml')).toBe(true);
+
+    const enc = new TextEncoder();
+    const zipBytes = zipSync({
+      'index.json': enc.encode(JSON.stringify({ books: [{ id: 'builtin-book-grade3a', manifest: './grade3a/manifest.json' }] })),
+      'grade3a/manifest.json': enc.encode(JSON.stringify({ id: 'builtin-book-grade3a', title: '原创样例三上', pages: [{ position: 1, image: 'page_01.svg' }] })),
+      'grade3a/page_01.svg': enc.encode('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"></svg>'),
+    });
+    const reader = new StreamingZipReader(new Blob([new Uint8Array(zipBytes)]));
+    await reader.init();
+    expect(reader.listNames()).toContain('index.json');
+    const idxEntry = reader.findEntry(['index.json'])!;
+    expect(JSON.parse(await reader.readText(idxEntry)).books).toHaveLength(1);
   });
 });

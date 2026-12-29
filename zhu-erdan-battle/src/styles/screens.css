@@ -345,6 +345,8 @@
 .sc-setup-right {
   left: 944px;
   width: 952px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .sc-setup-head {
@@ -398,8 +400,8 @@
 }
 
 .sc-list-card {
-  min-height: 128px;
-  padding: 18px 20px;
+  min-height: 142px;
+  padding: 14px 18px;
   background: rgba(255, 255, 255, 0.04);
   clip-path: var(--clip-cut);
   box-shadow: inset 0 0 0 2px var(--line);
@@ -414,14 +416,16 @@
   transform: scale(0.98);
 }
 .sc-list-name {
-  font-size: 34px;
-  line-height: 1.2;
-  margin-bottom: 12px;
+  font-size: 28px;
+  line-height: 1.25;
+  margin-bottom: 8px;
 }
 .sc-list-meta {
   display: flex;
   align-items: center;
-  font-size: 26px;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 22px;
   color: var(--text-dim);
 }
 .sc-tag {
@@ -494,20 +498,20 @@
 
 .sc-char-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 6px;
 }
 .sc-char-card {
-  width: 210px;
-  margin-right: 12px;
-  padding: 4px 4px 6px;
-  background: rgba(255, 255, 255, 0.04);
+  flex: 1 1 180px;
+  min-width: 170px;
+  max-width: 220px;
+  padding: 6px 6px 8px;
+  background: rgba(255, 255, 255, 0.06);
   clip-path: var(--clip-cut-sm);
   box-shadow: inset 0 0 0 2px var(--line);
   cursor: pointer;
   text-align: center;
-}
-.sc-char-card:last-child {
-  margin-right: 0;
 }
 .sc-char-card:active {
   -webkit-transform: scale(0.97);
@@ -515,33 +519,36 @@
 }
 .sc-char-bust {
   position: relative;
-  width: 202px;
-  height: 78px;
+  width: 100%;
+  height: 104px;
   overflow: hidden;
   margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .sc-char-bust img {
-  position: absolute;
-  left: 21px;
-  top: -14px;
-  width: 160px;
-  height: 240px;
-  object-fit: cover;
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   object-position: center top;
 }
 .sc-char-label {
-  margin-top: 2px;
+  margin-top: 4px;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
+  gap: 4px;
 }
 .sc-char-zh {
-  font-size: 26px;
-  margin-right: 8px;
+  font-size: 24px;
+  color: var(--text);
 }
 .sc-char-en {
-  font-size: 18px;
-  letter-spacing: 0.08em;
+  font-size: 16px;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 

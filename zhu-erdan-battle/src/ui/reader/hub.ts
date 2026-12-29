@@ -3,10 +3,13 @@ import { speakWord } from '../../audio/speech';
 import {
   ensureAllBuiltinBooks,
   ensureSampleBook,
+  getPagesByBook,
   listBooks,
   type ReaderBook,
 } from '../../core/readerDb';
-import { importImageBook, importPdfBook } from '../../core/readerImport';
+import { importImageBook, importPdfBook, renderPageImageUrl } from '../../core/readerImport';
+import { importBooksZipBundle } from '../../core/zipBookImport';
+import { makeOriginalBookCoverDataUrl } from '../../data/booksCatalogMeta';
 import { getBookStudyStats, getCurrentBookId, setCurrentBookId } from '../../core/studyPlan';
 import { h, onTap } from '../common/dom';
 import { createVideoCompanion } from '../common/videoCompanion';
@@ -104,15 +107,53 @@ export const mountReaderHub: MountFn = (root, ctx) => {
     // 当前教材卡
     const coverImg = document.createElement('img');
     coverImg.className = 'rd-book-cover';
-    const slugMatch = curBook?.id.match(/^builtin-book-(grade\d+[ab])$/);
-    coverImg.src = slugMatch ? `./books/${slugMatch[1]}/page_01.jpg` : './books/grade3a/page_01.jpg';
+    const isImported = Boolean(curBook && curBook.revision !== '待导入课件媒体');
+    coverImg.src = makeOriginalBookCoverDataUrl({
+      title: curBook?.title || '暂无教材',
+      grade: curBook?.grade || '三年级',
+      term: curBook?.term || '上册',
+      edition: curBook?.edition,
+      imported: isImported,
+    });
     coverImg.alt = curBook?.title || '教材封面';
+    if (curBook && isImported) {
+      getPagesByBook(curBook.id)
+        .then(async (ps) => {
+          if (ps[0]) {
+            const url = await renderPageImageUrl(curBook!, ps[0]);
+            if (url) coverImg.src = url;
+          }
+        })
+        .catch(() => {});
+    }
 
-    const readNowBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '📖 开始点读');
+    const zipBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '📦 导入课件ZIP');
+    const zipInput = document.createElement('input');
+    zipInput.type = 'file';
+    zipInput.accept = '.zip,application/zip,application/x-zip-compressed';
+    zipInput.style.display = 'none';
+    onTap(zipBtn, () => zipInput.click());
+    zipInput.onchange = async () => {
+      const f = zipInput.files?.[0];
+      if (!f) return;
+      zipBtn.textContent = '导入中...';
+      try {
+        await importBooksZipBundle(f, (msg) => {
+          zipBtn.textContent = msg.slice(0, 14);
+        });
+        await render();
+      } catch (err) {
+        zipBtn.textContent = '导入失败，重试';
+        window.alert('导入 ZIP 课件包失败：' + String(err));
+      }
+    };
+
+    const readNowBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, isImported ? '📖 开始点读' : '📖 查看书架');
     const wordStudyBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '📝 单词学习');
     onTap(readNowBtn, () => {
       ctx.audio.play('tap');
-      if (curBook) ctx.go('reader', { mode: 'book', bookId: curBook.id });
+      if (curBook && isImported) ctx.go('reader', { mode: 'book', bookId: curBook.id });
+      else ctx.go('reader', { mode: 'shelf' });
     });
     onTap(wordStudyBtn, () => {
       ctx.audio.play('tap');
@@ -149,7 +190,7 @@ export const mountReaderHub: MountFn = (root, ctx) => {
             return fill;
           })(),
         ),
-        h('div', { class: 'rd-book-actions' }, readNowBtn, wordStudyBtn),
+        h('div', { class: 'rd-book-actions' }, readNowBtn, wordStudyBtn, zipBtn, zipInput),
       ),
       coverImg,
     );

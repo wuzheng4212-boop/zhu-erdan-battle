@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.zhuerdan.battle"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode project.hasProperty('testVersionCode') ? Integer.parseInt(project.property('testVersionCode').toString()) : 1
+        versionName project.hasProperty('testVersionName') ? project.property('testVersionName').toString() : "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
