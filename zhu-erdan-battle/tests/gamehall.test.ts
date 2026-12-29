@@ -46,6 +46,7 @@ describe('zhu-erdan-battle gamehall & 2022 curriculum integration', () => {
     expect(lists.some((l) => l.id === 'builtin-jj-1a')).toBe(false);
     expect(lists.some((l) => l.id === 'wl-custom-1')).toBe(true);
     const settings = loadSettings();
-    expect(settings.lastListId).toBe('builtin-jj2022-grade3a-all');
+    expect(settings.lastListId).toBe('builtin-jj2022-3a-all');
+    expect(lists.find((l) => l.id === settings.lastListId)?.words.length).toBeGreaterThan(0);
   });
 });

@@ -190,7 +190,7 @@ export function loadSettings(): Settings {
     if (p.lastListId === null || typeof p.lastListId === 'string') {
       d.lastListId =
         typeof p.lastListId === 'string' && LEGACY_ONE_START_IDS.has(p.lastListId)
-          ? 'builtin-jj2022-grade3a-all'
+          ? 'builtin-jj2022-3a-all'
           : p.lastListId;
     }
     if (p.names && typeof p.names === 'object') {

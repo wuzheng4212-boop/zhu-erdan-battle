@@ -58,7 +58,7 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
     if (lists[i].id === selectedId) found = true;
   }
   if (!found) {
-    const preferred = lists.find((l) => l.id === 'builtin-jj2022-grade3a-all') || lists.find((l) => l.name.includes('三年级上册'));
+    const preferred = lists.find((l) => l.id === 'builtin-jj2022-3a-all') || lists.find((l) => l.name.includes('三年级上册'));
     selectedId = preferred ? preferred.id : (lists.length ? lists[0].id : null);
   }
 

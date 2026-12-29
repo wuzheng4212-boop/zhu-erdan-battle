@@ -23,6 +23,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (project.hasProperty('testSuffix')) {
+                applicationIdSuffix project.property('testSuffix').toString()
+            }
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
