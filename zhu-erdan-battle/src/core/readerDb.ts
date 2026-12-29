@@ -1,3 +1,5 @@
+import { JIJIAO_2022_GRADES } from '../data/jijiao2022Catalog';
+
 // 课本点读专用 IndexedDB 数据层（遵循总架构师数据契约：books / pages / hotspots / assets / progress）
 
 export interface ReaderBook {
@@ -383,6 +385,28 @@ export async function ensureSampleBook(): Promise<void> {
       textZh: b.zh,
       order: i + 1,
       reviewStatus: 'verified',
+    });
+  }
+}
+
+export async function ensureAll2022Books(): Promise<void> {
+  const existing = await listBooks();
+  const existingIds = new Set(existing.map((b) => b.id));
+  const now = Date.now();
+  for (const gb of JIJIAO_2022_GRADES) {
+    const id = `builtin-2022-${gb.name}`;
+    if (existingIds.has(id)) continue;
+    await saveBook({
+      id,
+      title: `冀教版 · ${gb.name}`,
+      edition: '冀教版（2022课标）',
+      grade: gb.stage,
+      term: gb.name,
+      revision: '2022课标修订',
+      coverUrl: './books/grade3a/page_01.jpg',
+      schemaVersion: 1,
+      createdAt: now,
+      updatedAt: now,
     });
   }
 }

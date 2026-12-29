@@ -1,6 +1,7 @@
 import type { MountFn } from '../../app';
 import { speakWord } from '../../audio/speech';
 import {
+  ensureAll2022Books,
   ensureBuiltinManifestBook,
   ensureSampleBook,
   listBooks,
@@ -47,10 +48,14 @@ export const mountReaderHub: MountFn = (root, ctx) => {
       activeCompanion = null;
     }
     await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
+    await ensureAll2022Books();
     await ensureSampleBook();
     const books = await listBooks();
     let curId = getCurrentBookId();
-    let curBook: ReaderBook | undefined = books.find((b) => b.id === curId) || books[0];
+    let curBook: ReaderBook | undefined =
+      books.find((b) => b.id === curId) ||
+      books.find((b) => b.id.startsWith('builtin-2022-')) ||
+      books[0];
     if (curBook && curBook.id !== curId) {
       setCurrentBookId(curBook.id);
       curId = curBook.id;
@@ -110,10 +115,27 @@ export const mountReaderHub: MountFn = (root, ctx) => {
       ctx.go('readerVocab', { bookId: curId, bookTitle: curBook?.title, initialTab: 'list' });
     });
 
+    const gradeSelect = document.createElement('select');
+    gradeSelect.className = 'rd-input';
+    gradeSelect.style.cssText = 'font-size:16px;padding:6px 10px;max-width:240px;margin-top:4px;';
+    books.forEach((b) => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.title;
+      if (b.id === curId) opt.selected = true;
+      gradeSelect.appendChild(opt);
+    });
+    gradeSelect.addEventListener('change', () => {
+      setCurrentBookId(gradeSelect.value);
+      ctx.audio.play('tap');
+      render();
+    });
+
     const curCard = h('div', { class: 'rd-book-card' },
       h('div', { class: 'rd-book-info' },
         h('div', { class: 'rd-book-badge' }, `当前教材 · ${curBook?.edition || '冀教版'}`),
         h('div', { class: 'rd-book-title' }, curBook?.title || '暂无教材'),
+        gradeSelect,
         h('div', { class: 'rd-book-meta' }, `总词数 ${stats.totalWords} · 已学习 ${stats.learnedCount} · 已掌握 ${stats.masteredCount}`),
         h('div', { style: 'height:12px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:4px 0;' },
           (() => {

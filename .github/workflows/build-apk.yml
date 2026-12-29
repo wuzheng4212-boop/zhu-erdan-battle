@@ -49,7 +49,7 @@ jobs:
       - name: Publish Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.10
-          name: 朱二蛋大作战 v1.0.10 (Android APK)
+          tag_name: v1.0.11
+          name: 朱二蛋大作战 v1.0.11 (Android APK)
           body: 整合10款英语趣味小游戏大厅与艾宾浩斯抗遗忘记忆法，内置冀教版2022课标分年级分单元词库（三上～九上共13册82单元2297词）。
           files: zhuerdan-battle.apk

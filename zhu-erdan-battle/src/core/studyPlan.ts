@@ -1,5 +1,6 @@
 // 课本点读外围：当前教材、单元词表、艾宾浩斯学习进度、收藏本与错题本数据层
 import { recordMistake, removeMistake } from './mistakes';
+import { JIJIAO_2022_GRADES } from '../data/jijiao2022Catalog';
 import { SAMPLE_LISTS } from '../data/samples';
 import { lookupWordLocal } from '../data/wordDict';
 
@@ -69,8 +70,42 @@ function writeProgressMap(map: Record<string, WordProgressRecord>): void {
   }
 }
 
-/** 获取指定教材的单词列表（目前内置三上、八上两本示例词表，其余可按书名匹配或回退三上） */
+/** 获取指定教材的单词列表（优先匹配 2022 课标 13 册分单元词库，再回退旧版） */
 export function getBookWords(bookId: string): StudyWordItem[] {
+  const matched2022 = JIJIAO_2022_GRADES.find(
+    (g) => bookId === `builtin-2022-${g.name}` || bookId.includes(g.name),
+  );
+  if (matched2022) {
+    return matched2022.allWords.map((w, idx) => {
+      const detail = lookupWordLocal(w.word);
+      return {
+        id: `${bookId}-${idx}`,
+        bookId,
+        unit: w.unit,
+        en: w.word,
+        phonetic: detail.phonetic,
+        zh: w.meaning,
+      };
+    });
+  }
+
+  if (bookId.includes('grade3a') || bookId.includes('sample-3a')) {
+    const g3a = JIJIAO_2022_GRADES[0];
+    if (g3a) {
+      return g3a.allWords.map((w, idx) => {
+        const detail = lookupWordLocal(w.word);
+        return {
+          id: `${bookId}-${idx}`,
+          bookId,
+          unit: w.unit,
+          en: w.word,
+          phonetic: detail.phonetic,
+          zh: w.meaning,
+        };
+      });
+    }
+  }
+
   const targetId = bookId.includes('8a') || bookId.includes('八年级上') ? 'builtin-jj-8a' : 'builtin-jj-3a';
   const list = SAMPLE_LISTS.find((l) => l.id === targetId) || SAMPLE_LISTS[0];
   return list.words.map((w, idx) => {
