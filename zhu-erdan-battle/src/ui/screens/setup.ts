@@ -61,6 +61,16 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
     const preferred = lists.find((l) => l.id === 'builtin-jj2022-3a-all') || lists.find((l) => l.name.includes('三年级上册'));
     selectedId = preferred ? preferred.id : (lists.length ? lists[0].id : null);
   }
+  let selectedIdP2: string | null = ctx.settings.lastListIdP2 || null;
+  let foundP2 = false;
+  for (let i = 0; i < lists.length; i++) {
+    if (lists[i].id === selectedIdP2) {
+      foundP2 = true;
+      break;
+    }
+  }
+  if (!foundP2) selectedIdP2 = selectedId;
+  let editingPlayer: PlayerId = 'p1';
 
   let mode: QuestionMode = ctx.settings.config.mode;
   let maxHp = ctx.settings.config.maxHp;
@@ -76,6 +86,7 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
   const persist = () => {
     ctx.updateSettings({
       lastListId: selectedId,
+      lastListIdP2: selectedIdP2,
       chars: { p1: p1Char, p2: p2Char },
       names: { p1: nameP1, p2: nameP2 },
       config: {
@@ -102,9 +113,35 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
 
   const tap = () => ctx.audio.play('tap');
 
+  const getListById = (id: string | null): WordList | null => {
+    if (!id) return null;
+    for (let i = 0; i < lists.length; i++) {
+      if (lists[i].id === id) return lists[i];
+    }
+    return null;
+  };
+
+  const p1ListTab = h('button', { class: 'sc-player-list-pill sc-p1-pill on', type: 'button' });
+  const p2ListTab = h('button', { class: 'sc-player-list-pill sc-p2-pill', type: 'button' });
+  const syncListBtn = h('button', { class: 'btn btn-ghost btn-sm sc-sync-list-btn', type: 'button' }, 'P2同P1');
+
+  const updatePlayerListBar = () => {
+    const l1 = getListById(selectedId);
+    const l2 = getListById(selectedIdP2);
+    p1ListTab.className = 'sc-player-list-pill sc-p1-pill' + (editingPlayer === 'p1' ? ' on' : '');
+    p2ListTab.className = 'sc-player-list-pill sc-p2-pill' + (editingPlayer === 'p2' ? ' on' : '');
+    p1ListTab.innerHTML = '';
+    p1ListTab.appendChild(h('span', { class: 'sc-pill-tag' }, 'P1 词表'));
+    p1ListTab.appendChild(h('span', { class: 'sc-pill-name' }, l1 ? l1.name : '未选择'));
+    p2ListTab.innerHTML = '';
+    p2ListTab.appendChild(h('span', { class: 'sc-pill-tag' }, 'P2 词表'));
+    p2ListTab.appendChild(h('span', { class: 'sc-pill-name' }, l2 ? l2.name : '未选择'));
+  };
+
   const grid = h('div', { class: 'sc-list-grid' });
 
   const renderGrid = () => {
+    updatePlayerListBar();
     grid.innerHTML = '';
     if (!lists.length) {
       const addBtn = h('button', { class: 'btn btn-primary btn-sm', type: 'button' }, '去添加词表');
@@ -129,11 +166,20 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
       grid.appendChild(h('div', { class: 'sc-empty-msg' }, '这个分类还没有词表'));
       return;
     }
+    const activeId = target === 'battle' && editingPlayer === 'p2' ? selectedIdP2 : selectedId;
     for (let i = 0; i < shown.length; i++) {
       (function (list: WordList) {
-        const on = list.id === selectedId;
+        const on = list.id === activeId;
+        const isP1 = list.id === selectedId;
+        const isP2 = target === 'battle' && list.id === selectedIdP2;
+        const badges = h('div', { class: 'sc-list-badges' });
+        if (isP1) badges.appendChild(h('span', { class: 'sc-list-owner sc-owner-p1' }, target === 'battle' ? 'P1' : '已选'));
+        if (isP2) badges.appendChild(h('span', { class: 'sc-list-owner sc-owner-p2' }, 'P2'));
         const card = h('div', { class: 'sc-list-card' + (on ? ' on' : '') },
-          h('div', { class: 'sc-list-name cn-strong' }, list.name),
+          h('div', { class: 'sc-list-head' },
+            h('div', { class: 'sc-list-name cn-strong' }, list.name),
+            badges,
+          ),
           h('div', { class: 'sc-list-meta' },
             h('span', { class: 'sc-tag' }, list.grade),
             list.unit ? h('span', { class: 'sc-list-unit' }, list.unit) : null,
@@ -142,7 +188,12 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
         );
         onTap(card, () => {
           tap();
-          selectedId = list.id;
+          if (target === 'battle' && editingPlayer === 'p2') {
+            selectedIdP2 = list.id;
+          } else {
+            selectedId = list.id;
+            if (target !== 'battle') selectedIdP2 = list.id;
+          }
           persist();
           renderGrid();
         });
@@ -150,6 +201,27 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
       })(shown[i]);
     }
   };
+
+  onTap(p1ListTab, () => {
+    tap();
+    editingPlayer = 'p1';
+    renderGrid();
+  });
+  onTap(p2ListTab, () => {
+    tap();
+    editingPlayer = 'p2';
+    renderGrid();
+  });
+  onTap(syncListBtn, () => {
+    tap();
+    selectedIdP2 = selectedId;
+    persist();
+    renderGrid();
+  });
+
+  const playerListBar = target === 'battle'
+    ? h('div', { class: 'sc-player-list-bar' }, p1ListTab, p2ListTab, syncListBtn)
+    : null;
 
   const filterRow = h('div', { class: 'sc-chip-row' });
   const filterChips: HTMLElement[] = [];
@@ -181,6 +253,7 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
       h('div', { class: 'sc-setup-h1 cn-strong' }, '选词表'),
       manageBtn,
     ),
+    playerListBar,
     filterRow,
     grid,
   );
@@ -230,7 +303,8 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
     for (let i = 0; i < CHARACTER_IDS.length; i++) {
       (function (id: CharacterId) {
         const ch = CHARACTERS[id];
-        const img = h('img', { src: ch.idle, alt: ch.nameZh, draggable: 'false' });
+        const cropCls = id === 'volt' || id === 'titan' ? ' sc-char-crop-' + id : '';
+        const img = h('img', { src: ch.idle, alt: ch.nameZh, draggable: 'false', class: cropCls.trim() });
         const card = h('div', { class: 'sc-char-card' },
           h('div', { class: 'sc-char-bust' }, img),
           h('div', { class: 'sc-char-label' },
@@ -323,18 +397,23 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
   });
   onTap(fightBtn, () => {
     tap();
-    let picked: WordList | null = null;
-    for (let i = 0; i < lists.length; i++) {
-      if (lists[i].id === selectedId) picked = lists[i];
-    }
+    const picked = getListById(selectedId);
     if (!picked) {
-      showToast('请先选一份词表');
+      showToast('请先为 P1 选一份词表');
       return;
     }
     const reason = validateForBattle(picked.words);
     if (reason) {
-      showToast(reason);
+      showToast('P1 词表：' + reason);
       return;
+    }
+    const pickedP2 = target === 'battle' ? (getListById(selectedIdP2) || picked) : picked;
+    if (target === 'battle') {
+      const reason2 = validateForBattle(pickedP2.words);
+      if (reason2) {
+        showToast('P2 词表：' + reason2);
+        return;
+      }
     }
     const config = {
       ...ctx.settings.config,
@@ -347,6 +426,9 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
       listId: picked.id,
       listName: picked.name,
       words: picked.words,
+      listIdP2: pickedP2.id,
+      listNameP2: pickedP2.name,
+      wordsP2: pickedP2.words,
       config: config,
       chars: { p1: p1Char, p2: p2Char },
       names: { p1: nameP1, p2: nameP2 },

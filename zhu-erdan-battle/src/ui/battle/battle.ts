@@ -61,9 +61,10 @@ function healthHud(player: PlayerId, char: CharacterDef, params: BattleParams) {
 }
 
 function makeActor(player: PlayerId, char: CharacterDef) {
-  const idle = h('img', { class: 'bt-character-image bt-idle-image', src: char.idle, alt: '' });
-  const attack = h('img', { class: 'bt-character-image bt-attack-image', src: char.attack, alt: '' });
-  const actor = h('div', { class: `bt-actor bt-${player}` }, h('div', { class: 'bt-actor-inner' }, h('div', { class: 'bt-actor-aura' }), idle, attack));
+  const cropCls = char.id === 'volt' || char.id === 'titan' ? ` bt-char-crop-${char.id}` : '';
+  const idle = h('img', { class: `bt-character-image bt-idle-image${cropCls}`, src: char.idle, alt: '' });
+  const attack = h('img', { class: `bt-character-image bt-attack-image${cropCls}`, src: char.attack, alt: '' });
+  const actor = h('div', { class: `bt-actor bt-${player}` }, h('div', { class: `bt-actor-inner${cropCls ? ' bt-actor-crop' : ''}` }, h('div', { class: 'bt-actor-aura' }), idle, attack));
   return { actor, idle, attack };
 }
 
@@ -71,7 +72,12 @@ function makePanel(player: PlayerId, char: CharacterDef, params: BattleParams) {
   const secs = h('strong', { class: 'bt-timer-seconds' }, String(params.config.timePerQuestion));
   const timerFill = h('i', { class: 'bt-timer-fill' });
   const timer = h('div', { class: `bt-timer${params.config.timePerQuestion === 0 ? ' bt-hidden' : ''}` }, secs, h('div', { class: 'bt-timer-track' }, timerFill));
-  const label = h('div', { class: 'bt-panel-player' }, h('span', { class: 'bt-panel-badge display' }, player.toUpperCase()), h('strong', null, params.names[player] || char.nameZh));
+  const listLabel = player === 'p2' ? (params.listNameP2 || params.listName) : params.listName;
+  const label = h('div', { class: 'bt-panel-player' },
+    h('span', { class: 'bt-panel-badge display' }, player.toUpperCase()),
+    h('strong', null, params.names[player] || char.nameZh),
+    listLabel ? h('span', { class: 'bt-panel-list-tag' }, listLabel) : null,
+  );
   const prompt = h('div', { class: 'bt-prompt bt-prompt-ready' }, '准备迎战');
   const options: HTMLButtonElement[] = [];
   const grid = h('div', { class: 'bt-options' });
@@ -123,7 +129,7 @@ export const mountBattle: MountFn = (root, ctx, incoming: BattleParams | undefin
   const later = (fn: () => void, ms: number): number => {
     const id = window.setTimeout(() => { timers.delete(id); if (!disposed) fn(); }, ms); timers.add(id); return id;
   };
-  try { engine = createBattle(params.words, params.config); }
+  try { engine = createBattle(params.words, params.config, Math.random, params.wordsP2); }
   catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     ui.overlay.appendChild(h('div', { class: 'bt-engine-wait panel' }, h('strong', null, '对战引擎加载中'), h('span', null, message)));

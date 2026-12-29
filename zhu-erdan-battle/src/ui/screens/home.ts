@@ -1,4 +1,6 @@
 import type { MountFn } from '../../app';
+import charYixuanWave from '../../assets/chars/libtv/char_yixuan_wave.webp';
+import charHaoyuWave from '../../assets/chars/libtv/char_haoyu_wave.webp';
 import { speakWord } from '../../audio/speech';
 import { CHARACTERS } from '../../characters';
 import { getMergedMistakes } from '../../core/mistakes';
@@ -108,16 +110,18 @@ export const mountHome: MountFn = (root, ctx) => {
     ctx.go('lists');
   });
 
+  const p1Crop = p1.id === 'volt' || p1.id === 'titan' ? ' sc-char-crop-' + p1.id : '';
   const p1Img = h('img', {
-    class: 'sc-home-char-img',
+    class: 'sc-home-char-img' + p1Crop,
     src: p1.idle,
     alt: p1.nameZh,
     draggable: 'false',
   });
   p1Img.style.filter = 'drop-shadow(0 0 28px ' + p1.glow + ')';
 
+  const p2Crop = p2.id === 'volt' || p2.id === 'titan' ? ' sc-char-crop-' + p2.id : '';
   const p2Img = h('img', {
-    class: 'sc-home-char-img',
+    class: 'sc-home-char-img' + p2Crop,
     src: p2.idle,
     alt: p2.nameZh,
     draggable: 'false',
@@ -127,9 +131,10 @@ export const mountHome: MountFn = (root, ctx) => {
   const p1Bubble = h('div', { class: 'sc-char-bubble' });
   const p2Bubble = h('div', { class: 'sc-char-bubble sc-char-bubble-right' });
 
-  const p1Box = h('div', { class: 'sc-home-char sc-home-char-p1', title: '点击和朱逸轩互动' }, p1Bubble, p1Img);
-  const p2Box = h('div', { class: 'sc-home-char sc-home-char-p2', title: '点击和朱浩宇互动' }, p2Bubble, p2Img);
+  const p1Box = h('div', { class: 'sc-home-char sc-home-char-p1', title: `点击和${p1.nameZh}互动` }, p1Bubble, h('div', { class: 'sc-home-char-viewport' }, p1Img));
+  const p2Box = h('div', { class: 'sc-home-char sc-home-char-p2', title: `点击和${p2.nameZh}互动` }, p2Bubble, h('div', { class: 'sc-home-char-viewport' }, p2Img));
 
+  ctx.audio.startBgm('lobby');
   let p1Idx = 0;
   let p2Idx = 0;
   let p1Timer = 0;
@@ -144,9 +149,13 @@ export const mountHome: MountFn = (root, ctx) => {
     p1Box.classList.remove('is-poke');
     void p1Box.offsetWidth;
     p1Box.classList.add('is-poke');
+    if (p1.id === 'blaze') p1Img.src = charYixuanWave;
     speakWord(q.en, ctx.settings.muted);
     if (p1Timer) window.clearTimeout(p1Timer);
-    p1Timer = window.setTimeout(() => p1Bubble.classList.remove('is-show'), 2600);
+    p1Timer = window.setTimeout(() => {
+      p1Bubble.classList.remove('is-show');
+      if (p1.id === 'blaze') p1Img.src = p1.idle;
+    }, 2200);
   });
 
   onTap(p2Box, () => {
@@ -158,9 +167,13 @@ export const mountHome: MountFn = (root, ctx) => {
     p2Box.classList.remove('is-poke');
     void p2Box.offsetWidth;
     p2Box.classList.add('is-poke');
+    if (p2.id === 'frost') p2Img.src = charHaoyuWave;
     speakWord(q.en, ctx.settings.muted);
     if (p2Timer) window.clearTimeout(p2Timer);
-    p2Timer = window.setTimeout(() => p2Bubble.classList.remove('is-show'), 2600);
+    p2Timer = window.setTimeout(() => {
+      p2Bubble.classList.remove('is-show');
+      if (p2.id === 'frost') p2Img.src = p2.idle;
+    }, 2200);
   });
 
   root.appendChild(

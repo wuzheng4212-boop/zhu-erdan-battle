@@ -1,5 +1,54 @@
-// Web Audio 现场合成：街机格斗风音效 + 程序化战斗 BGM。不加载任何音频文件。
-import type { IAudio, SfxName } from './types';
+// Web Audio 现场合成 + LibTV 原创音效/配乐：优先播放 LibTV 原创 WAV/MP3，未加载完成或环境不支持时无缝回退程序化合成。
+import type { AmbienceTrack, BgmTrack, IAudio, SfxName } from './types';
+
+import uiTapUrl from '../assets/audio/ui_tap.wav';
+import uiConfirmUrl from '../assets/audio/ui_confirm.wav';
+import readerPageUrl from '../assets/audio/reader_page.wav';
+import readerDoneUrl from '../assets/audio/reader_done.wav';
+import answerOkUrl from '../assets/audio/answer_ok.wav';
+import answerRetryUrl from '../assets/audio/answer_retry.wav';
+import comboUpUrl from '../assets/audio/combo_up.wav';
+import jumpUrl from '../assets/audio/jump.wav';
+import wordSwipeUrl from '../assets/audio/word_swipe.wav';
+import balloonPopUrl from '../assets/audio/balloon_pop.wav';
+import roundEndUrl from '../assets/audio/round_end.wav';
+import victoryUrl from '../assets/audio/victory.wav';
+
+import bgLobbyUrl from '../assets/audio/bg_lobby.mp3';
+import bgPuzzleUrl from '../assets/audio/bg_puzzle.mp3';
+import bgActionUrl from '../assets/audio/bg_action.mp3';
+import bgBattleUrl from '../assets/audio/bg_battle.mp3';
+import ambForestUrl from '../assets/audio/amb_forest.mp3';
+import ambWaterUrl from '../assets/audio/amb_water.mp3';
+import ambSpaceUrl from '../assets/audio/amb_space.mp3';
+
+const LIBTV_SFX_URLS: Partial<Record<SfxName, string>> = {
+  tap: uiTapUrl,
+  select: uiConfirmUrl,
+  correct: answerOkUrl,
+  wrong: answerRetryUrl,
+  victory: victoryUrl,
+  page: readerPageUrl,
+  readerDone: readerDoneUrl,
+  jump: jumpUrl,
+  swipe: wordSwipeUrl,
+  pop: balloonPopUrl,
+  roundEnd: roundEndUrl,
+  comboUp: comboUpUrl,
+};
+
+const LIBTV_BGM_URLS: Record<BgmTrack, string> = {
+  lobby: bgLobbyUrl,
+  puzzle: bgPuzzleUrl,
+  action: bgActionUrl,
+  battle: bgBattleUrl,
+};
+
+const LIBTV_AMB_URLS: Record<AmbienceTrack, string> = {
+  forest: ambForestUrl,
+  water: ambWaterUrl,
+  space: ambSpaceUrl,
+};
 
 const SFX_GAIN = 0.8;
 const BGM_GAIN = 0.32;
@@ -258,6 +307,144 @@ export function createAudio(): IAudio {
   let stepIndex = 0;
   const lastPlay: { [k: string]: number } = {};
   const bgmVoices: Voice[] = [];
+  const sfxBuffers = new Map<SfxName, AudioBuffer>();
+  let sfxPreloadStarted = false;
+  let currentBgmTrack: BgmTrack = 'battle';
+  let currentAmbTrack: AmbienceTrack | null = null;
+  let bgmEl: HTMLAudioElement | null = null;
+  let ambEl: HTMLAudioElement | null = null;
+  let duckTimer = 0;
+  let ducked = false;
+  let puzzleFadeTimer = 0;
+
+  function targetBgmVol(): number {
+    if (muted || !bgmEnabled) return 0;
+    return ducked ? 0.03 : 0.24;
+  }
+
+  function targetAmbVol(): number {
+    if (muted || !bgmEnabled) return 0;
+    return ducked ? 0.02 : 0.16;
+  }
+
+  function syncMediaVolumes(): void {
+    if (bgmEl) {
+      try {
+        bgmEl.muted = muted || !bgmEnabled;
+        bgmEl.volume = targetBgmVol();
+      } catch (_e) {}
+    }
+    if (ambEl) {
+      try {
+        ambEl.muted = muted || !bgmEnabled;
+        ambEl.volume = targetAmbVol();
+      } catch (_e) {}
+    }
+  }
+
+  function preloadSfxBuffers(): void {
+    if (sfxPreloadStarted || !ctx || typeof fetch !== 'function') return;
+    sfxPreloadStarted = true;
+    const targetCtx = ctx;
+    (Object.keys(LIBTV_SFX_URLS) as SfxName[]).forEach((name) => {
+      const url = LIBTV_SFX_URLS[name];
+      if (!url) return;
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch failed'))))
+        .then((buf) => targetCtx.decodeAudioData(buf))
+        .then((decoded) => {
+          sfxBuffers.set(name, decoded);
+        })
+        .catch(() => {});
+    });
+  }
+
+  function startMediaBgm(track: BgmTrack): void {
+    currentBgmTrack = track;
+    if (typeof Audio === 'undefined') return;
+    const url = LIBTV_BGM_URLS[track];
+    if (!url) return;
+    try {
+      if (puzzleFadeTimer) {
+        window.clearInterval(puzzleFadeTimer);
+        puzzleFadeTimer = 0;
+      }
+      if (!bgmEl) {
+        bgmEl = new Audio(url);
+        bgmEl.loop = true;
+      } else if (bgmEl.dataset?.track !== track) {
+        bgmEl.pause();
+        bgmEl.src = url;
+        bgmEl.currentTime = 0;
+      }
+      if (bgmEl.dataset) bgmEl.dataset.track = track;
+      bgmEl.muted = muted || !bgmEnabled;
+      if (track === 'puzzle' && !muted && bgmEnabled) {
+        bgmEl.volume = 0.01;
+        let step = 0;
+        const maxSteps = 9;
+        puzzleFadeTimer = window.setInterval(() => {
+          step += 1;
+          if (!bgmEl || step >= maxSteps) {
+            if (puzzleFadeTimer) {
+              window.clearInterval(puzzleFadeTimer);
+              puzzleFadeTimer = 0;
+            }
+            if (bgmEl) bgmEl.volume = targetBgmVol();
+            return;
+          }
+          bgmEl.volume = targetBgmVol() * (step / maxSteps);
+        }, 50);
+      } else {
+        bgmEl.volume = targetBgmVol();
+      }
+      const p = bgmEl.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_e) {}
+  }
+
+  function stopMediaBgm(): void {
+    if (puzzleFadeTimer) {
+      window.clearInterval(puzzleFadeTimer);
+      puzzleFadeTimer = 0;
+    }
+    if (!bgmEl) return;
+    try {
+      bgmEl.pause();
+      bgmEl.currentTime = 0;
+    } catch (_e) {}
+  }
+
+  function startMediaAmb(track: AmbienceTrack): void {
+    currentAmbTrack = track;
+    if (typeof Audio === 'undefined') return;
+    const url = LIBTV_AMB_URLS[track];
+    if (!url) return;
+    try {
+      if (!ambEl) {
+        ambEl = new Audio(url);
+        ambEl.loop = true;
+      } else if (ambEl.dataset?.track !== track) {
+        ambEl.pause();
+        ambEl.src = url;
+        ambEl.currentTime = 0;
+      }
+      if (ambEl.dataset) ambEl.dataset.track = track;
+      ambEl.muted = muted || !bgmEnabled;
+      ambEl.volume = targetAmbVol();
+      const p = ambEl.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_e) {}
+  }
+
+  function stopMediaAmb(): void {
+    currentAmbTrack = null;
+    if (!ambEl) return;
+    try {
+      ambEl.pause();
+      ambEl.currentTime = 0;
+    } catch (_e) {}
+  }
 
   function silent(): void {}
 
@@ -1272,17 +1459,41 @@ export function createAudio(): IAudio {
     tick: sfxTick,
     ko: sfxKo,
     victory: sfxVictory,
+    page: sfxTap,
+    readerDone: sfxSelect,
+    jump: sfxTap,
+    swipe: sfxHit1,
+    pop: sfxSelect,
+    roundEnd: sfxChargeReady,
+    comboUp: sfxCorrect,
   };
 
-  return {
+  function playDecodedBuffer(buf: AudioBuffer): void {
+    if (!ctx || !sfxGain) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = 0.9;
+    src.connect(g);
+    g.connect(sfxGain);
+    src.start(ctx.currentTime);
+    laterCleanup([src, g], [src], ctx.currentTime + buf.duration + 0.05, ctx);
+  }
+
+  const api: IAudio = {
     unlock: function () {
       if (!supported) return;
       try {
         if (!buildGraph()) return;
         resumeCtx();
         unlocked = true;
+        preloadSfxBuffers();
         applyMuteNow(0.001);
-        if (bgmWanted && bgmEnabled) runBgm();
+        syncMediaVolumes();
+        if (bgmWanted && bgmEnabled && !muted) {
+          startMediaBgm(currentBgmTrack);
+          if (currentAmbTrack) startMediaAmb(currentAmbTrack);
+        }
       } catch (_e) {
         supported = false;
       }
@@ -1295,36 +1506,85 @@ export function createAudio(): IAudio {
         const prev = lastPlay[name] || 0;
         if (nowMs - prev < DEBOUNCE_MS) return;
         lastPlay[name] = nowMs;
+        const buf = sfxBuffers.get(name);
+        if (buf) {
+          playDecodedBuffer(buf);
+          return;
+        }
         const fn = table[name];
         if (!fn) return;
         fn(ctx.currentTime + 0.006);
       } catch (_e) {}
     },
-    startBgm: function () {
+    startBgm: function (track: BgmTrack = 'battle') {
       if (!supported) return;
       bgmWanted = true;
+      currentBgmTrack = track;
       try {
-        if (unlocked && bgmEnabled) runBgm();
+        haltBgm(0.05);
+        if (unlocked && bgmEnabled && !muted) startMediaBgm(track);
       } catch (_e) {}
     },
     stopBgm: function () {
       bgmWanted = false;
       try {
         haltBgm(BGM_FADE);
+        stopMediaBgm();
       } catch (_e) {}
+    },
+    startAmbience: function (track: AmbienceTrack) {
+      if (!supported) return;
+      currentAmbTrack = track;
+      try {
+        if (unlocked && bgmEnabled && !muted) startMediaAmb(track);
+      } catch (_e) {}
+    },
+    stopAmbience: function () {
+      try {
+        stopMediaAmb();
+      } catch (_e) {}
+    },
+    duckForSpeech: function (ms = 2200) {
+      ducked = true;
+      syncMediaVolumes();
+      if (duckTimer) window.clearTimeout(duckTimer);
+      duckTimer = window.setTimeout(() => {
+        ducked = false;
+        duckTimer = 0;
+        syncMediaVolumes();
+      }, Math.max(300, ms));
     },
     setMuted: function (next: boolean) {
       muted = !!next;
       try {
         applyMuteNow(MUTE_FADE);
+        syncMediaVolumes();
+        if (muted) {
+          stopMediaBgm();
+          stopMediaAmb();
+        } else if (bgmWanted && bgmEnabled && unlocked) {
+          startMediaBgm(currentBgmTrack);
+          if (currentAmbTrack) startMediaAmb(currentAmbTrack);
+        }
       } catch (_e) {}
     },
     setBgmEnabled: function (enabled: boolean) {
       bgmEnabled = !!enabled;
       try {
-        if (!bgmEnabled) haltBgm(BGM_FADE);
-        else if (bgmWanted && unlocked) runBgm();
+        syncMediaVolumes();
+        if (!bgmEnabled) {
+          haltBgm(BGM_FADE);
+          stopMediaBgm();
+          stopMediaAmb();
+        } else if (bgmWanted && unlocked && !muted) {
+          startMediaBgm(currentBgmTrack);
+          if (currentAmbTrack) startMediaAmb(currentAmbTrack);
+        }
       } catch (_e) {}
     },
   };
+  try {
+    (window as any).__zhuerdanAudio = api;
+  } catch (_e) {}
+  return api;
 }

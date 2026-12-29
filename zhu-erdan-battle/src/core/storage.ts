@@ -48,6 +48,7 @@ function defaultSettings(): Settings {
       mode: DEFAULT_CONFIG.mode,
     },
     lastListId: null,
+    lastListIdP2: null,
     chars: { p1: 'blaze', p2: 'frost' },
     names: { p1: '', p2: '' },
     muted: false,
@@ -192,6 +193,12 @@ export function loadSettings(): Settings {
         typeof p.lastListId === 'string' && LEGACY_ONE_START_IDS.has(p.lastListId)
           ? 'builtin-jj2022-3a-all'
           : p.lastListId;
+    }
+    if (p.lastListIdP2 === null || typeof p.lastListIdP2 === 'string') {
+      d.lastListIdP2 =
+        typeof p.lastListIdP2 === 'string' && LEGACY_ONE_START_IDS.has(p.lastListIdP2)
+          ? 'builtin-jj2022-3a-all'
+          : p.lastListIdP2;
     }
     if (p.names && typeof p.names === 'object') {
       if (typeof p.names.p1 === 'string') d.names.p1 = p.names.p1;

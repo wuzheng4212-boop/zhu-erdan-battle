@@ -4,6 +4,7 @@ import {
   deleteBookCascade,
   deleteHotspot,
   ensureAllBuiltinBooks,
+  ensureBuiltinManifestBook,
   ensureSampleBook,
   exportBookBackup,
   getAllProgress,
@@ -29,6 +30,7 @@ import {
 } from '../../core/readerImport';
 import { importBooksZipBundle } from '../../core/zipBookImport';
 import { makeOriginalBookCoverDataUrl } from '../../data/booksCatalogMeta';
+import { lookupWordLocal } from '../../data/wordDict';
 import { h, onTap } from '../common/dom';
 
 export const mountReader: MountFn = (root, ctx) => {
@@ -38,6 +40,8 @@ export const mountReader: MountFn = (root, ctx) => {
   let flipEnabled = true;
   let editMode = false;
   let zoomed = false;
+  let showBilingualPanel = true;
+  let showZhTranslation = true;
   let currentObjectUrl: string | null = null;
   let statusMsg = '';
   type ShelfGrade = 'all' | '三年级' | '四年级' | '五年级' | '六年级' | '七年级' | '八年级' | '九年级';
@@ -330,7 +334,12 @@ export const mountReader: MountFn = (root, ctx) => {
   };
 
   const openBook = async (book: ReaderBook) => {
-    const pages = await getPagesByBook(book.id);
+    let pages = await getPagesByBook(book.id);
+    if (!pages.length && book.id.startsWith('builtin-book-')) {
+      const slug = book.id.replace('builtin-book-', '');
+      await ensureBuiltinManifestBook(`./books/${slug}/manifest.json`);
+      pages = await getPagesByBook(book.id);
+    }
     if (!pages.length) {
       statusMsg = `《${book.title}》尚未导入本地课件媒体，请点击“📦 导入本地课件 ZIP 包”选择整理好的课件包一次导入！`;
       await renderShelf();
@@ -449,6 +458,11 @@ export const mountReader: MountFn = (root, ctx) => {
       const unitAudioBtn = book.units?.length
         ? h('button', { class: `rd-btn${showUnitAudioDrawer ? ' rd-btn-amber' : ''}`, type: 'button' }, '🎧 单元音频')
         : null;
+      const bilingualBtn = h(
+        'button',
+        { class: `rd-btn${!editMode && !showUnitAudioDrawer && showBilingualPanel ? ' rd-btn-primary' : ''}`, type: 'button' },
+        '📝 中英对照',
+      );
       const editBtn = h('button', { class: `rd-btn${editMode ? ' rd-btn-amber' : ''}`, type: 'button' }, editMode ? '✓ 完成标注' : '✏️ 家长标注');
 
       if (unitAudioBtn) {
@@ -457,6 +471,12 @@ export const mountReader: MountFn = (root, ctx) => {
           renderPageView();
         });
       }
+      onTap(bilingualBtn, () => {
+        showUnitAudioDrawer = false;
+        editMode = false;
+        showBilingualPanel = !showBilingualPanel;
+        renderPageView();
+      });
       onTap(zoomBtn, () => {
         zoomed = !zoomed;
         stageEl.classList.toggle('is-zoomed', zoomed);
@@ -478,7 +498,7 @@ export const mountReader: MountFn = (root, ctx) => {
           backShelfBtn,
           h('div', { class: 'rd-title' }, `${book.title} (${pageIndex + 1}/${pages.length})`),
         ),
-        h('div', { class: 'rd-top-group' }, lessonAudioBtn, playAllBtn, stopBtn, unitAudioBtn, zoomBtn, flipBtn, editBtn),
+        h('div', { class: 'rd-top-group' }, lessonAudioBtn, playAllBtn, stopBtn, unitAudioBtn, bilingualBtn, zoomBtn, flipBtn, editBtn),
       );
 
       // 单元分类导航条（目录 + Unit 1..N + 单词表）
@@ -839,7 +859,73 @@ export const mountReader: MountFn = (root, ctx) => {
         }
       }
 
-      const workspace = h('div', { class: 'rd-workspace' }, stageEl, editMode ? editorEl : audioDrawerEl);
+      // 右侧：本页中英文句子列表（带中文对照开关与每句播放）
+      let bilingualPanelEl: HTMLElement | null = null;
+      const renderBilingualPanel = () => {
+        if (!bilingualPanelEl) return;
+        bilingualPanelEl.innerHTML = '';
+        const zhToggleBtn = h(
+          'button',
+          { class: `rd-btn${showZhTranslation ? ' rd-btn-primary' : ''}`, type: 'button', style: 'padding:6px 12px;font-size:16px;' },
+          showZhTranslation ? '中文对照：开' : '中文对照：关',
+        );
+        onTap(zhToggleBtn, () => {
+          showZhTranslation = !showZhTranslation;
+          renderBilingualPanel();
+        });
+        bilingualPanelEl.appendChild(
+          h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;' },
+            h('strong', { style: 'font-size:21px;color:#0f172a;' }, `📝 本页中英文 (${hotspots.length})`),
+            zhToggleBtn,
+          ),
+        );
+        const listWrap = h('div', { class: 'rd-bilingual-list' });
+        if (!hotspots.length) {
+          listWrap.appendChild(h('div', { class: 'rd-unit-aud-empty' }, '本页暂无点读文本热区，可点击上方“✏️ 家长标注”添加或播放整课原声。'));
+        } else {
+          const sorted = hotspots.slice().sort((a, b) => a.order - b.order);
+          for (const hs of sorted) {
+            const isSel = selectedHotspot?.id === hs.id;
+            const isSingleWord = hs.type === 'word' || !hs.textEn.trim().includes(' ');
+            const dictZh = isSingleWord ? lookupWordLocal(hs.textEn).zh : '';
+            const resolvedZh = hs.textZh?.trim() || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
+            const missingZh = !resolvedZh;
+
+            const playBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:6px 12px;font-size:16px;flex-shrink:0;' }, '🔊');
+            const row = h(
+              'div',
+              { class: `rd-sentence-item${isSel ? ' is-active' : ''}` },
+              h('div', { style: 'flex:1;min-width:0;' },
+                h('div', { class: 'rd-sentence-en' }, hs.textEn),
+                ...(showZhTranslation
+                  ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}` }, missingZh ? (isSingleWord ? '暂无词条释义' : '暂无整句译文') : resolvedZh)]
+                  : []),
+              ),
+              playBtn,
+            );
+            const triggerPlay = () => {
+              selectedHotspot = hs;
+              subEnEl.textContent = hs.textEn;
+              subZhEl.textContent = resolvedZh || (isSingleWord ? '暂无词条释义' : '暂无整句译文');
+              renderHotspots();
+              renderBilingualPanel();
+              player.playHotspot(hs, ctx.settings.muted);
+            };
+            onTap(playBtn, triggerPlay);
+            onTap(row, triggerPlay);
+            listWrap.appendChild(row);
+          }
+        }
+        bilingualPanelEl.appendChild(listWrap);
+      };
+
+      if (!editMode && !showUnitAudioDrawer && showBilingualPanel) {
+        bilingualPanelEl = h('div', { class: 'rd-editor rd-bilingual-panel' });
+        renderBilingualPanel();
+      }
+
+      const rightPanelEl = editMode ? editorEl : (showUnitAudioDrawer ? audioDrawerEl : bilingualPanelEl);
+      const workspace = h('div', { class: 'rd-workspace' }, stageEl, rightPanelEl);
       root.appendChild(topbar);
       if (unitBar) root.appendChild(unitBar);
       root.appendChild(workspace);

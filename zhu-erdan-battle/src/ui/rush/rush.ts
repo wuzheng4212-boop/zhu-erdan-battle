@@ -459,10 +459,14 @@ export const mountRush: MountFn = (root, ctx, rawParams?: BattleParams) => {
   };
   window.addEventListener('keydown', onKeyDown);
 
+  ctx.audio.startBgm('action');
+  ctx.audio.startAmbience('forest');
   loadNextQuestion();
 
   return () => {
     companion.destroy();
+    ctx.audio.stopBgm();
+    ctx.audio.stopAmbience();
     if (timerHandle) window.clearInterval(timerHandle);
     if (nextHandle) window.clearTimeout(nextHandle);
     window.removeEventListener('keydown', onKeyDown);

@@ -18,15 +18,30 @@ export type SfxName =
   | 'fight' // FIGHT! 开打
   | 'tick' // 最后 3 秒倒计时滴答
   | 'ko' // K.O.
-  | 'victory'; // 结算页胜利号角
+  | 'victory' // 结算页胜利号角
+  | 'page' // 翻课本
+  | 'readerDone' // 结束点读
+  | 'jump' // 跑酷跳跃
+  | 'swipe' // 斩词风切
+  | 'pop' // 气球破
+  | 'roundEnd' // 轮次结束
+  | 'comboUp'; // 连击
+
+export type BgmTrack = 'lobby' | 'puzzle' | 'action' | 'battle';
+export type AmbienceTrack = 'forest' | 'water' | 'space';
 
 export interface IAudio {
   /** 必须在一次用户点击里调用一次，解锁浏览器音频（自动播放限制）。可重复调用。 */
   unlock(): void;
   play(name: SfxName): void;
-  /** 战斗背景音乐：程序生成的鼓点循环（约 150 BPM），可重复调用，不会叠两份。 */
-  startBgm(): void;
+  /** 战斗/场景背景音乐：可按场景切换曲目，可重复调用，不会叠两份。 */
+  startBgm(track?: BgmTrack): void;
   stopBgm(): void;
+  /** 场景环境音（与背景分轨）。 */
+  startAmbience(track: AmbienceTrack): void;
+  stopAmbience(): void;
+  /** 教学朗读/听音期间自动压低或静音背景音。 */
+  duckForSpeech(ms?: number): void;
   /** 静音：同时影响音效和音乐。 */
   setMuted(muted: boolean): void;
   setBgmEnabled(enabled: boolean): void;

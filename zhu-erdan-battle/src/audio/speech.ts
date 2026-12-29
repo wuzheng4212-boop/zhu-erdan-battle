@@ -21,6 +21,9 @@ function speakWithTts(text: string): void {
 
 export function speakWord(word: string, muted = false): void {
   if (muted) return;
+  try {
+    (window as any).__zhuerdanAudio?.duckForSpeech?.(2400);
+  } catch {}
   const clean = word
     .replace(/\.{2,}/g, ' ')
     .replace(/[^A-Za-z0-9'\s,?!.-]/g, ' ')

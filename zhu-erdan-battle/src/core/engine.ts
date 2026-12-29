@@ -67,9 +67,14 @@ class BattleEngine implements IBattleEngine {
   private pausedAt = 0;
   private pausedTotal = 0;
 
-  constructor(words: WordEntry[], config: BattleConfig, rng: () => number) {
+  constructor(words: WordEntry[], config: BattleConfig, rng: () => number, wordsP2?: WordEntry[]) {
     const reason = validateForBattle(words);
     if (reason) throw new Error(reason);
+    const p2Words = wordsP2 && wordsP2.length > 0 ? wordsP2 : words;
+    if (p2Words !== words) {
+      const reason2 = validateForBattle(p2Words);
+      if (reason2) throw new Error(reason2);
+    }
     const cfg = copyConfig(config);
     this.state = {
       status: 'ready',
@@ -84,7 +89,7 @@ class BattleEngine implements IBattleEngine {
     };
     this.decks = {
       p1: new QuestionDeck(words, cfg.mode, rng),
-      p2: new QuestionDeck(words, cfg.mode, rng),
+      p2: new QuestionDeck(p2Words, cfg.mode, rng),
     };
   }
 
@@ -320,6 +325,7 @@ export function createBattle(
   words: WordEntry[],
   config: BattleConfig,
   rng: () => number = Math.random,
+  wordsP2?: WordEntry[],
 ): IBattleEngine {
-  return new BattleEngine(words, config, rng);
+  return new BattleEngine(words, config, rng, wordsP2);
 }

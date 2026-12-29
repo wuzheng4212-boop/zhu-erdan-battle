@@ -75,7 +75,8 @@ function scoreCard(id: PlayerId, data: ResultParams, isWinner: boolean, isDraw: 
   const shown = missed.slice(0, 12);
   const extra = missed.length - shown.length;
 
-  const img = h('img', { src: pose, alt: ch.nameZh, draggable: 'false', class: 'sc-score-img' });
+  const cropCls = ch.id === 'volt' || ch.id === 'titan' ? ' sc-char-crop-' + ch.id : '';
+  const img = h('img', { src: pose, alt: ch.nameZh, draggable: 'false', class: 'sc-score-img' + cropCls });
   img.style.filter = 'drop-shadow(0 0 18px ' + ch.glow + ')';
 
   const accFill = h('div', { class: 'sc-acc-fill' });

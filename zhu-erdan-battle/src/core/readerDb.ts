@@ -324,40 +324,48 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
       updatedAt: now + 1000,
     });
 
-    for (const p of data.pages || []) {
-      const pageId = `${data.id}-p${p.position}`;
-      const pageAudios: ReaderPageAudio[] | undefined = Array.isArray(p.audios)
-        ? p.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
-        : undefined;
-      await savePage({
-        id: pageId,
-        bookId: data.id,
-        position: p.position,
-        label: p.label,
-        imageUrl: `${baseDir}/${p.image}`,
-        lessonAudioUrl: p.lessonAudio ? `${baseDir}/audio/${p.lessonAudio}` : undefined,
-        pageAudios,
-        width: p.width || 860,
-        height: p.height || 1100,
-        rotation: 0,
-      });
-      for (let i = 0; i < (p.hotspots || []).length; i++) {
-        const h = p.hotspots[i];
-        await saveHotspot({
-          id: `${pageId}-h${i + 1}`,
-          pageId,
-          x: h.x,
-          y: h.y,
-          w: h.w,
-          h: h.h,
-          type: h.textEn.includes(' ') ? 'sentence' : 'word',
-          textEn: h.textEn,
-          textZh: h.textZh || '',
-          order: h.order || i + 1,
-          reviewStatus: 'draft',
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['pages', 'hotspots'], 'readwrite');
+      const pageStore = tx.objectStore('pages');
+      const hsStore = tx.objectStore('hotspots');
+      for (const p of data.pages || []) {
+        const pageId = `${data.id}-p${p.position}`;
+        const pageAudios: ReaderPageAudio[] | undefined = Array.isArray(p.audios)
+          ? p.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
+          : undefined;
+        pageStore.put({
+          id: pageId,
+          bookId: data.id,
+          position: p.position,
+          label: p.label,
+          imageUrl: `${baseDir}/${p.image}`,
+          lessonAudioUrl: p.lessonAudio ? `${baseDir}/audio/${p.lessonAudio}` : undefined,
+          pageAudios,
+          width: p.width || 860,
+          height: p.height || 1100,
+          rotation: 0,
         });
+        for (let i = 0; i < (p.hotspots || []).length; i++) {
+          const h = p.hotspots[i];
+          hsStore.put({
+            id: `${pageId}-h${i + 1}`,
+            pageId,
+            x: h.x,
+            y: h.y,
+            w: h.w,
+            h: h.h,
+            type: h.textEn.includes(' ') ? 'sentence' : 'word',
+            textEn: h.textEn,
+            textZh: h.textZh || '',
+            order: h.order || i + 1,
+            reviewStatus: 'draft',
+          });
+        }
       }
-    }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
   } catch {
     // 忽略预置失败，不影响用户自行导入课件
   }
@@ -382,6 +390,18 @@ const EMPTY_BOOK_ID_MAP: Record<string, string> = {
 export async function migrateLegacyEmptyBooks(): Promise<void> {
   try {
     const books = await listBooks();
+    for (const sampleId of ['sample-book-1', 'builtin-sample-3a']) {
+      if (books.some((b) => b.id === sampleId)) {
+        await deleteBookCascade(sampleId);
+      }
+    }
+    const curKey = 'zhu-erdan-reader-current-book-v1';
+    const cur = localStorage.getItem(curKey);
+    if (cur === 'sample-book-1' || cur === 'builtin-sample-3a') {
+      localStorage.setItem(curKey, 'builtin-book-grade3a');
+    } else if (cur && EMPTY_BOOK_ID_MAP[cur]) {
+      localStorage.setItem(curKey, EMPTY_BOOK_ID_MAP[cur]);
+    }
     for (const b of books) {
       const mapped = EMPTY_BOOK_ID_MAP[b.id];
       if (!mapped) continue;
@@ -390,11 +410,6 @@ export async function migrateLegacyEmptyBooks(): Promise<void> {
         const db = await openDb();
         await txDelete(db, 'books', b.id);
       }
-    }
-    const curKey = 'zhu-erdan-reader-current-book-v1';
-    const cur = localStorage.getItem(curKey);
-    if (cur && EMPTY_BOOK_ID_MAP[cur]) {
-      localStorage.setItem(curKey, EMPTY_BOOK_ID_MAP[cur]);
     }
     const progKey = 'zhu-erdan-reader-word-progress-v1';
     const rawProg = localStorage.getItem(progKey);
@@ -468,95 +483,7 @@ export async function ensureAllBuiltinBooks(indexUrl = './books/index.json'): Pr
 }
 
 export async function ensureSampleBook(): Promise<void> {
-  const existing = await listBooks();
-  if (existing.some((b) => b.id === 'builtin-sample-3a')) return;
-
-  // 创建原创合成示例页（不含任何第三方教材图片）
-  const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  canvas.height = 1200;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 900, 1200);
-  ctx.fillStyle = '#0ea5e9';
-  ctx.fillRect(0, 0, 900, 140);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 48px sans-serif';
-  ctx.fillText('Unit 1  School Days (示例页)', 60, 88);
-
-  const blocks = [
-    { en: 'Hello! Nice to meet you.', zh: '你好！很高兴见到你。', y: 260 },
-    { en: 'This is my school.', zh: '这是我的学校。', y: 470 },
-    { en: 'What is your name?', zh: '你叫什么名字？', y: 680 },
-    { en: 'My name is Zhu Yixuan.', zh: '我叫朱逸轩。', y: 890 },
-  ];
-  for (const b of blocks) {
-    ctx.fillStyle = '#e0f2fe';
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 4;
-    ctx.fillRect(60, b.y, 780, 140);
-    ctx.strokeRect(60, b.y, 780, 140);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(b.en, 95, b.y + 68);
-    ctx.fillStyle = '#475569';
-    ctx.font = '28px sans-serif';
-    ctx.fillText(b.zh, 95, b.y + 114);
-  }
-
-  const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/png'));
-  const now = Date.now();
-  const assetId = 'sample-page-asset-1';
-  const bookId = 'sample-book-1';
-  const pageId = 'sample-page-1';
-
-  await saveAsset({
-    id: assetId,
-    type: 'image',
-    mime: 'image/png',
-    name: 'sample-page-1.png',
-    size: blob.size,
-    blob,
-    source: 'sample',
-    createdAt: now,
-  });
-  await saveBook({
-    id: bookId,
-    title: '点读体验示例课本（可导入自有PDF/图片）',
-    edition: '示例版',
-    grade: '三年级',
-    term: '上册',
-    revision: '示例',
-    schemaVersion: 1,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await savePage({
-    id: pageId,
-    bookId,
-    position: 1,
-    label: '第 1 页',
-    imageAssetId: assetId,
-    width: 900,
-    height: 1200,
-    rotation: 0,
-  });
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    await saveHotspot({
-      id: `sample-hs-${i + 1}`,
-      pageId,
-      x: 60 / 900,
-      y: b.y / 1200,
-      w: 780 / 900,
-      h: 140 / 1200,
-      type: 'sentence',
-      textEn: b.en,
-      textZh: b.zh,
-      order: i + 1,
-      reviewStatus: 'verified',
-    });
-  }
+  // 已停止自动种入内置「点读体验示例课本」，避免挤占真实 13 册书架
 }
 
 export async function exportBookBackup(bookId: string): Promise<string> {

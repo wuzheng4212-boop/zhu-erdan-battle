@@ -1,7 +1,11 @@
 import type { CharacterId } from './core/types';
 
-import zhuyixuanAnim from './assets/chars/zhuyixuan-anim.webp';
-import zhuhaoyuAnim from './assets/chars/zhuhaoyu-anim.webp';
+import animYixuanIdle from './assets/chars/libtv/anim_yixuan_idle.webp';
+import animYixuanCorrect from './assets/chars/libtv/anim_yixuan_correct.webp';
+import animHaoyuIdle from './assets/chars/libtv/anim_haoyu_idle.webp';
+import animHaoyuCorrect from './assets/chars/libtv/anim_haoyu_correct.webp';
+import momImg from './assets/chars/mom.png';
+import dadImg from './assets/chars/dad.png';
 
 export interface CharacterDef {
   id: CharacterId;
@@ -30,8 +34,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '逸轩冲锋',
     superEn: 'YIXUAN RUSH',
     superLine: '全力以赴 · 一口气打穿',
-    idle: zhuyixuanAnim,
-    attack: zhuyixuanAnim,
+    idle: animYixuanIdle,
+    attack: animYixuanCorrect,
   },
   frost: {
     id: 'frost',
@@ -44,36 +48,36 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     superZh: '浩宇风暴',
     superEn: 'HAOYU STORM',
     superLine: '冷静出招 · 稳赢全场',
-    idle: zhuhaoyuAnim,
-    attack: zhuhaoyuAnim,
+    idle: animHaoyuIdle,
+    attack: animHaoyuCorrect,
   },
   volt: {
     id: 'volt',
-    nameZh: '朱逸轩·电',
-    nameEn: 'YIXUAN VOLT',
-    title: 'THUNDER KID',
-    color: '#ffd23f',
-    glow: '#fff3a8',
+    nameZh: '妈妈',
+    nameEn: 'MOM',
+    title: 'WARM GUARDIAN',
+    color: '#f472b6',
+    glow: '#fbcfe8',
     element: 'thunder',
-    superZh: '闪电连击',
-    superEn: 'THUNDER FALL',
-    superLine: '雷光一闪 · 快到看不见',
-    idle: zhuyixuanAnim,
-    attack: zhuyixuanAnim,
+    superZh: '爱心守护',
+    superEn: 'WARM SHIELD',
+    superLine: '温柔陪伴 · 稳扎稳打',
+    idle: momImg,
+    attack: momImg,
   },
   titan: {
     id: 'titan',
-    nameZh: '朱浩宇·钢',
-    nameEn: 'HAOYU TITAN',
-    title: 'IRON GUARDIAN',
-    color: '#a78bff',
-    glow: '#e2d8ff',
+    nameZh: '爸爸',
+    nameEn: 'DAD',
+    title: 'STEADY CAPTAIN',
+    color: '#38bdf8',
+    glow: '#bae6fd',
     element: 'steel',
-    superZh: '超级重拳',
-    superEn: 'TITAN CANNON',
-    superLine: '全弹发射 · 一击定胜负',
-    idle: zhuhaoyuAnim,
-    attack: zhuhaoyuAnim,
+    superZh: '稳重重击',
+    superEn: 'STEADY STRIKE',
+    superLine: '全力支援 · 势不可挡',
+    idle: dadImg,
+    attack: dadImg,
   },
 };
 

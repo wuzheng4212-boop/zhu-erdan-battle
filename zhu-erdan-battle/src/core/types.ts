@@ -165,6 +165,9 @@ export interface BattleParams {
   listId: string;
   listName: string;
   words: WordEntry[];
+  listIdP2?: string;
+  listNameP2?: string;
+  wordsP2?: WordEntry[];
   config: BattleConfig;
   chars: Record<PlayerId, CharacterId>;
   names: Record<PlayerId, string>; // 玩家名字，空串时界面显示「P1」「P2」
@@ -178,6 +181,7 @@ export interface ResultParams {
 export interface Settings {
   config: BattleConfig;
   lastListId: string | null;
+  lastListIdP2?: string | null;
   chars: Record<PlayerId, CharacterId>;
   names: Record<PlayerId, string>;
   muted: boolean;

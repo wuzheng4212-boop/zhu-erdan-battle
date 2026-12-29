@@ -78,6 +78,7 @@ export const mountGameHall: MountFn = (root, ctx, params?: { mode?: 'hall' | 'eb
   }
 
   function clearSub() {
+    ctx.audio.stopAmbience();
     if (cleanupSub) {
       cleanupSub();
       cleanupSub = null;
@@ -87,12 +88,14 @@ export const mountGameHall: MountFn = (root, ctx, params?: { mode?: 'hall' | 'eb
   function exitToHall() {
     clearSub();
     activeGame = null;
+    ctx.audio.startBgm('lobby');
     renderHall();
   }
 
   function openEbbinghaus() {
     clearSub();
     activeGame = null;
+    ctx.audio.startBgm('puzzle');
     cleanupSub = mountEbbinghausView(root, {
       getBook: getActiveWordBook,
       onSwitchBook: () => {
@@ -107,6 +110,16 @@ export const mountGameHall: MountFn = (root, ctx, params?: { mode?: 'hall' | 'eb
   function startGame(gameId: GameId) {
     clearSub();
     activeGame = gameId;
+    if (gameId === 'match' || gameId === 'balloon' || gameId === 'island') {
+      ctx.audio.startBgm('puzzle');
+    } else {
+      ctx.audio.startBgm('action');
+    }
+    if (gameId === 'fishing' || gameId === 'pony') {
+      ctx.audio.startAmbience('water');
+    } else if (gameId === 'space') {
+      ctx.audio.startAmbience('space');
+    }
     const book = getActiveWordBook();
     const rt: GameRuntime = {
       words: book.words,

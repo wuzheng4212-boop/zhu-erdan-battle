@@ -257,3 +257,40 @@
 @keyframes bt-fall { to { transform: translateY(92px) rotate(70deg); opacity: .48; filter: brightness(.45); } }
 @keyframes bt-winner-pose { to { transform: translateY(-8px) scale(1.035); filter: brightness(1.35); } }
 @keyframes bt-ko-slam { 0% { opacity: 0; transform: translate(-50%,-50%) scale(3.4) rotate(12deg); } 65% { opacity: 1; transform: translate(-50%,-50%) scale(.88) rotate(-5deg); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(-5deg); } }
+
+.bt-panel-list-tag {
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.12);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-actor-crop {
+  overflow: hidden;
+}
+.bt-character-image.bt-char-crop-volt {
+  height: 118%;
+  width: auto;
+  max-width: none;
+  left: -14%;
+  top: -2%;
+  bottom: auto;
+  object-fit: initial;
+  clip-path: inset(4% 66% 8% 14.5%);
+}
+.bt-character-image.bt-char-crop-titan {
+  height: 122%;
+  width: auto;
+  max-width: none;
+  left: 30%;
+  top: -8%;
+  bottom: auto;
+  object-fit: initial;
+  clip-path: inset(9% 68% 7% 0%);
+}

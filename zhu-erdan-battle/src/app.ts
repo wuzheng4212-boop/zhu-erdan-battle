@@ -110,6 +110,8 @@ export function startApp(host: HTMLElement): AppContext {
   const ctx: AppContext = {
     go(screen, params) {
       currentScreen = screen;
+      audio.stopBgm();
+      audio.stopAmbience();
       try {
         if (unmount) unmount();
       } catch (err) {

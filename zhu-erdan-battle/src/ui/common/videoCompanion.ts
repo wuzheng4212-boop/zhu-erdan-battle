@@ -1,6 +1,14 @@
 // 双宝互动小剧场组件（WebP 动图版：100% 兼容 Android WebView，零播放占位符，秒开循环）
 import { h, onTap } from './dom';
-import zhuyixuanStatic from '../../assets/chars/zhuyixuan.png';
+import charYixuanIdle from '../../assets/chars/libtv/char_yixuan_idle.webp';
+import animYixuanIdle from '../../assets/chars/libtv/anim_yixuan_idle.webp';
+import animYixuanSpeak from '../../assets/chars/libtv/anim_yixuan_speak.webp';
+import animYixuanGuide from '../../assets/chars/libtv/anim_yixuan_guide.webp';
+import animYixuanCorrect from '../../assets/chars/libtv/anim_yixuan_correct.webp';
+import animYixuanEncourage from '../../assets/chars/libtv/anim_yixuan_encourage.webp';
+import animHaoyuIdle from '../../assets/chars/libtv/anim_haoyu_idle.webp';
+import animDuoWin1 from '../../assets/chars/libtv/anim_duo_win1.webp';
+import animDuoWin2 from '../../assets/chars/libtv/anim_duo_win2.webp';
 
 export type CompanionState =
   | 'idle'
@@ -13,14 +21,14 @@ export type CompanionState =
   | 'solo-haoyu';
 
 const WEBP_FILES: Record<CompanionState, () => string> = {
-  idle: () => './videos/idle.webp',
-  speak: () => './videos/speak.webp',
-  guide: () => './videos/guide.webp',
-  correct: () => './videos/correct.webp',
-  encourage: () => './videos/encourage.webp',
-  victory: () => (Math.random() < 0.5 ? './videos/win1.webp' : './videos/win2.webp'),
-  'solo-yixuan': () => './videos/solo_yixuan.webp',
-  'solo-haoyu': () => './videos/solo_haoyu.webp',
+  idle: () => animYixuanIdle,
+  speak: () => animYixuanSpeak,
+  guide: () => animYixuanGuide,
+  correct: () => animYixuanCorrect,
+  encourage: () => animYixuanEncourage,
+  victory: () => (Math.random() < 0.5 ? animDuoWin1 : animDuoWin2),
+  'solo-yixuan': () => animYixuanIdle,
+  'solo-haoyu': () => animHaoyuIdle,
 };
 
 const DEFAULT_CAPTIONS: Record<CompanionState, string> = {
@@ -83,7 +91,7 @@ export function createVideoCompanion(
     e.stopPropagation();
     frozen = !frozen;
     skipBtn.textContent = frozen ? '▶' : '⏸';
-    img.src = frozen ? zhuyixuanStatic : WEBP_FILES[currentState]();
+    img.src = frozen ? charYixuanIdle : WEBP_FILES[currentState]();
   });
 
   applyState(defaultIdle);
