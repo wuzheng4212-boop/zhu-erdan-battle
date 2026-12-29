@@ -19,6 +19,7 @@ import './styles/rush.css';
 import './styles/duolingo.css';
 import './styles/companion.css';
 import './styles/reader.css';
+import './styles/gamehall.css';
 import { startApp } from './app';
 
 startApp(document.getElementById('app')!);

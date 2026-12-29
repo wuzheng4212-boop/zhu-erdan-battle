@@ -1,0 +1,20 @@
+{
+  "name": "english-game-hall",
+  "private": true,
+  "version": "0.1.0",
+  "description": "英语游戏大厅：10款英语趣味学习小游戏集合（独立版）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3",
+    "vitest": "^2.1.8"
+  }
+}

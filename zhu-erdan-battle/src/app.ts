@@ -14,6 +14,7 @@ import { mountMistakes } from './ui/screens/mistakes';
 import { mountReader } from './ui/reader/reader';
 import { mountReaderHub } from './ui/reader/hub';
 import { mountVocabStudy } from './ui/reader/vocabStudy';
+import { mountGameHall } from './ui/gamehall/gamehall';
 
 export type ScreenName =
   | 'home'
@@ -24,6 +25,7 @@ export type ScreenName =
   | 'reader'
   | 'readerHub'
   | 'readerVocab'
+  | 'gamehall'
   | 'mistakes'
   | 'result'
   | 'lists';
@@ -53,6 +55,7 @@ const SCREENS: Record<ScreenName, MountFn> = {
   reader: mountReader,
   readerHub: mountReaderHub,
   readerVocab: mountVocabStudy,
+  gamehall: mountGameHall,
   mistakes: mountMistakes,
 };
 

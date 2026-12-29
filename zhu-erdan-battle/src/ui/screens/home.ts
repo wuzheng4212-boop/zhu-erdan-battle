@@ -65,6 +65,8 @@ export const mountHome: MountFn = (root, ctx) => {
   );
 
   const mistakeTotal = getMergedMistakes().length;
+  const gameHallBtn = h('button', { class: 'btn btn-primary sc-home-subbtn', type: 'button', style: 'background:#4f46e5;border-color:#4338ca;' }, '🎮 趣味游戏大厅 (10合1)');
+  const ebbinghausBtn = h('button', { class: 'btn btn-primary sc-home-subbtn', type: 'button', style: 'background:#16a34a;border-color:#15803d;' }, '🧠 艾宾浩斯记忆法');
   const readerBtn = h('button', { class: 'btn btn-primary sc-home-subbtn', type: 'button', style: 'background:#0ea5e9;border-color:#0284c7;' }, '📖 课本点读');
   const mistakesBtn = h('button', { class: 'btn btn-primary sc-home-subbtn', type: 'button' }, `📕 错词本汇总 (${mistakeTotal})`);
   const listsBtn = h('button', { class: 'btn btn-ghost sc-home-subbtn', type: 'button' }, '📚 词表管理');
@@ -84,6 +86,14 @@ export const mountHome: MountFn = (root, ctx) => {
   onTap(duoClassicCard, () => {
     ctx.audio.play('tap');
     ctx.go('duolingo', { variant: 'classic' });
+  });
+  onTap(gameHallBtn, () => {
+    ctx.audio.play('tap');
+    ctx.go('gamehall', { mode: 'hall' });
+  });
+  onTap(ebbinghausBtn, () => {
+    ctx.audio.play('tap');
+    ctx.go('gamehall', { mode: 'ebbinghaus' });
   });
   onTap(readerBtn, () => {
     ctx.audio.play('tap');
@@ -173,7 +183,7 @@ export const mountHome: MountFn = (root, ctx) => {
         h('span', { class: 'sc-slash' }, '/'),
       ),
       h('div', { class: 'sc-mode-grid' }, rushCard, arenaCard, duoJijiaoCard, duoClassicCard),
-      h('div', { class: 'sc-home-actions' }, readerBtn, mistakesBtn, listsBtn),
+      h('div', { class: 'sc-home-actions' }, gameHallBtn, ebbinghausBtn, readerBtn, mistakesBtn, listsBtn),
     ),
   );
   root.appendChild(
