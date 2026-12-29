@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseWordText, serializeWords, validateForBattle } from '../src/core/wordlist';
+import { getJijiaoUnits } from '../src/data/duolingo';
 import { SAMPLE_LISTS } from '../src/data/samples';
 
 describe('parseWordText', () => {
@@ -98,8 +99,9 @@ describe('validateForBattle', () => {
 
 describe('SAMPLE_LISTS', () => {
   it('has 19 Jijiao elementary and junior high builtin lists', () => {
-    expect(SAMPLE_LISTS).toHaveLength(19);
-    for (const list of SAMPLE_LISTS) {
+    const legacy = SAMPLE_LISTS.filter((list) => !list.id.startsWith('builtin-jj-3start-'));
+    expect(legacy).toHaveLength(19);
+    for (const list of legacy) {
       expect(list.id.slice(0, 8)).toBe('builtin-');
       expect(list.builtin).toBe(true);
       expect(list.createdAt).toBe(0);
@@ -112,5 +114,21 @@ describe('SAMPLE_LISTS', () => {
     expect(elem.grade).toBe('小学');
     const junior = SAMPLE_LISTS.find((l) => l.id === 'builtin-jj-junior-all')!;
     expect(junior.grade).toBe('初中');
+  });
+
+  it('offers one original three-start book without changing the legacy course numbering', () => {
+    const practiceLists = SAMPLE_LISTS.filter((list) => list.id.startsWith('builtin-jj-3start-'));
+    expect(practiceLists.map((list) => list.id)).toEqual(['builtin-jj-3start-2024-3a-practice']);
+    const practice = practiceLists[0];
+    expect(practice.name).toContain('原创练习');
+    expect(practice.unit).toContain('非随课完整词表');
+    expect(validateForBattle(practice.words)).toBeNull();
+    expect(new Set(practice.words.map((word) => word.zh)).size).toBe(practice.words.length);
+    expect(parseWordText(serializeWords(practice.words)).words).toEqual(practice.words);
+
+    const units = getJijiaoUnits();
+    const practiceUnit = units.find((unit) => unit.id === `duo-jj-${practice.id}`);
+    expect(practiceUnit?.words).toEqual(practice.words);
+    expect(units.find((unit) => unit.id === 'duo-jj-builtin-jj-1a')?.title).toContain('Unit 3 ·');
   });
 });

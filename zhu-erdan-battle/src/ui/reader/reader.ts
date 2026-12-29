@@ -1,0 +1,523 @@
+import type { MountFn } from '../../app';
+import { recordMistake } from '../../core/mistakes';
+import {
+  deleteBookCascade,
+  deleteHotspot,
+  ensureSampleBook,
+  exportBookBackup,
+  getAllProgress,
+  getHotspotsByPage,
+  getPagesByBook,
+  listAudioAssets,
+  listBooks,
+  saveHotspot,
+  savePage,
+  saveProgress,
+  type ReaderAsset,
+  type ReaderBook,
+  type ReaderHotspot,
+  type ReaderPage,
+} from '../../core/readerDb';
+import {
+  extractPdfHotspotsDraft,
+  importAudioFiles,
+  importImageBook,
+  importPdfBook,
+  ReaderAudioPlayer,
+  renderPageImageUrl,
+} from '../../core/readerImport';
+import { h, onTap } from '../common/dom';
+
+export const mountReader: MountFn = (root, ctx) => {
+  root.classList.add('sc-reader');
+  const player = new ReaderAudioPlayer();
+
+  let flipEnabled = true;
+  let editMode = false;
+  let zoomed = false;
+  let currentObjectUrl: string | null = null;
+  let statusMsg = '';
+
+  const revokeCurrentUrl = () => {
+    if (currentObjectUrl) {
+      URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = null;
+    }
+  };
+
+  const renderShelf = async () => {
+    player.stop();
+    revokeCurrentUrl();
+    await ensureSampleBook();
+    const books = await listBooks();
+    const progresses = await getAllProgress();
+    const audioAssets = await listAudioAssets();
+    const lastBookId = progresses[0]?.bookId;
+
+    root.innerHTML = '';
+
+    const homeBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 返回首页');
+    onTap(homeBtn, () => {
+      ctx.audio.play('tap');
+      ctx.go('home');
+    });
+
+    const topbar = h('div', { class: 'rd-topbar' },
+      h('div', { class: 'rd-top-group' },
+        homeBtn,
+        h('div', { class: 'rd-title' }, '📖 课本点读 · 我的书架'),
+      ),
+      h('div', { class: 'rd-top-group' },
+        h('span', { style: 'font-size:18px;color:#64748b;font-weight:700;' }, `已存配套语音包：${audioAssets.length} 个`),
+      ),
+    );
+
+    const statusEl = h('div', { class: 'rd-status' }, statusMsg);
+
+    // 隐藏文件选择器
+    const pdfInput = document.createElement('input');
+    pdfInput.type = 'file';
+    pdfInput.accept = 'application/pdf,.pdf';
+    const imgInput = document.createElement('input');
+    imgInput.type = 'file';
+    imgInput.accept = 'image/*';
+    imgInput.multiple = true;
+    const audioInput = document.createElement('input');
+    audioInput.type = 'file';
+    audioInput.accept = 'audio/*,.mp3,.wav,.m4a';
+    audioInput.multiple = true;
+
+    const pdfBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '+ 上传 PDF 课本');
+    const imgBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '+ 上传课本图片集');
+    const audBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '🎵 上传配套 MP3 语音包');
+
+    onTap(pdfBtn, () => pdfInput.click());
+    onTap(imgBtn, () => imgInput.click());
+    onTap(audBtn, () => audioInput.click());
+
+    pdfInput.onchange = async () => {
+      const f = pdfInput.files?.[0];
+      if (!f) return;
+      try {
+        const book = await importPdfBook(
+          f,
+          { title: f.name.replace(/\.pdf$/i, ''), edition: '冀教版', grade: '小学/初中', term: '', revision: '自传课件' },
+          (msg) => { statusEl.textContent = msg; },
+        );
+        statusMsg = `已导入《${book.title}》`;
+        await openBook(book);
+      } catch (err) {
+        statusEl.textContent = '导入 PDF 失败：' + String(err);
+      }
+    };
+
+    imgInput.onchange = async () => {
+      const files = Array.from(imgInput.files || []);
+      if (!files.length) return;
+      statusEl.textContent = `正在导入 ${files.length} 张课本页图...`;
+      const book = await importImageBook(files, {
+        title: `自传课本 (${files.length}页)`,
+        edition: '自定义',
+        grade: '小学/初中',
+        term: '',
+        revision: '图片集',
+      });
+      statusMsg = `已导入《${book.title}》`;
+      await openBook(book);
+    };
+
+    audioInput.onchange = async () => {
+      const files = Array.from(audioInput.files || []);
+      if (!files.length) return;
+      const saved = await importAudioFiles(files);
+      statusMsg = `成功存入 ${saved.length} 个配套语音文件，可在标注模式绑定到课文！`;
+      await renderShelf();
+    };
+
+    const grid = h('div', { class: 'rd-book-grid' });
+    for (const b of books) {
+      const isLast = b.id === lastBookId;
+      const openBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, isLast ? '继续点读 →' : '打开点读');
+      const expBtn = h('button', { class: 'rd-btn', type: 'button' }, '导出备份');
+      const delBtn = h('button', { class: 'rd-btn rd-btn-danger', type: 'button' }, '删除');
+
+      onTap(openBtn, () => {
+        ctx.audio.play('tap');
+        openBook(b);
+      });
+      onTap(expBtn, async () => {
+        const json = await exportBookBackup(b.id);
+        const blob = new Blob([json], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${b.title}-点读备份.json`;
+        a.click();
+        statusEl.textContent = '已导出热区标注备份 JSON';
+      });
+      onTap(delBtn, async () => {
+        await deleteBookCascade(b.id);
+        statusMsg = `已删除《${b.title}》`;
+        await renderShelf();
+      });
+
+      grid.appendChild(
+        h('div', { class: 'rd-book-card' },
+          h('div', { class: 'rd-book-badge' }, isLast ? '最近在学' : `${b.edition} · ${b.grade}`),
+          h('div', { class: 'rd-book-title' }, b.title),
+          h('div', { class: 'rd-book-meta' }, `版本：${b.revision || '标准'} · 创建于 ${new Date(b.createdAt).toLocaleDateString()}`),
+          h('div', { class: 'rd-book-actions' }, openBtn, expBtn, delBtn),
+        ),
+      );
+    }
+
+    const shelf = h('div', { class: 'rd-shelf' },
+      h('div', { class: 'rd-import-bar' }, pdfBtn, imgBtn, audBtn, statusEl),
+      grid,
+    );
+
+    root.appendChild(topbar);
+    root.appendChild(shelf);
+  };
+
+  const openBook = async (book: ReaderBook) => {
+    const pages = await getPagesByBook(book.id);
+    if (!pages.length) return;
+
+    const prog = (await getAllProgress()).find((p) => p.bookId === book.id);
+    let pageIndex = prog ? Math.max(0, pages.findIndex((p) => p.id === prog.lastPageId)) : 0;
+    let hotspots: ReaderHotspot[] = [];
+    let selectedHotspot: ReaderHotspot | null = null;
+    let audioAssets: ReaderAsset[] = await listAudioAssets();
+    let flipDir: 'next' | 'prev' | null = null;
+
+    const renderPageView = async () => {
+      player.stop();
+      revokeCurrentUrl();
+      root.innerHTML = '';
+
+      const page: ReaderPage = pages[pageIndex];
+      await saveProgress({ bookId: book.id, lastPageId: page.id, updatedAt: Date.now() });
+      hotspots = await getHotspotsByPage(page.id);
+      if (selectedHotspot && !hotspots.some((x) => x.id === selectedHotspot?.id)) {
+        selectedHotspot = null;
+      }
+
+      // 顶部栏
+      const backShelfBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 书架');
+      onTap(backShelfBtn, () => {
+        ctx.audio.play('tap');
+        renderShelf();
+      });
+
+      const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读本页');
+      const stopBtn = h('button', { class: 'rd-btn', type: 'button' }, '⏹ 停止');
+      const zoomBtn = h('button', { class: 'rd-btn', type: 'button' }, zoomed ? '🔍 还原大小' : '🔍 放大');
+      const flipBtn = h('button', { class: 'rd-btn', type: 'button' }, flipEnabled ? '✨ 翻页动效:开' : '✨ 翻页动效:关');
+      const editBtn = h('button', { class: `rd-btn${editMode ? ' rd-btn-amber' : ''}`, type: 'button' }, editMode ? '✓ 完成标注' : '✏️ 家长标注');
+
+      onTap(zoomBtn, () => {
+        zoomed = !zoomed;
+        stageEl.classList.toggle('is-zoomed', zoomed);
+        zoomBtn.textContent = zoomed ? '🔍 还原大小' : '🔍 放大';
+      });
+      onTap(flipBtn, () => {
+        flipEnabled = !flipEnabled;
+        flipBtn.textContent = flipEnabled ? '✨ 翻页动效:开' : '✨ 翻页动效:关';
+      });
+      onTap(editBtn, () => {
+        editMode = !editMode;
+        renderPageView();
+      });
+      onTap(stopBtn, () => player.stop());
+
+      const topbar = h('div', { class: 'rd-topbar' },
+        h('div', { class: 'rd-top-group' },
+          backShelfBtn,
+          h('div', { class: 'rd-title' }, `${book.title} (${pageIndex + 1}/${pages.length})`),
+        ),
+        h('div', { class: 'rd-top-group' }, playAllBtn, stopBtn, zoomBtn, flipBtn, editBtn),
+      );
+
+      // 中央书页舞台
+      const leaf = h('div', { class: 'rd-book-leaf' });
+      if (flipEnabled && flipDir === 'next') leaf.classList.add('is-flip-next');
+      if (flipEnabled && flipDir === 'prev') leaf.classList.add('is-flip-prev');
+      flipDir = null;
+
+      const img = document.createElement('img');
+      img.className = 'rd-page-img';
+      img.alt = page.label;
+      img.draggable = false;
+
+      const hotspotLayer = h('div', { class: 'rd-hotspot-layer' });
+      leaf.appendChild(img);
+      leaf.appendChild(hotspotLayer);
+
+      const prevArrow = h('button', { class: 'rd-nav-arrow rd-nav-prev', type: 'button' }, '‹');
+      const nextArrow = h('button', { class: 'rd-nav-arrow rd-nav-next', type: 'button' }, '›');
+      onTap(prevArrow, () => {
+        if (pageIndex > 0) {
+          flipDir = 'prev';
+          pageIndex -= 1;
+          renderPageView();
+        }
+      });
+      onTap(nextArrow, () => {
+        if (pageIndex < pages.length - 1) {
+          flipDir = 'next';
+          pageIndex += 1;
+          renderPageView();
+        }
+      });
+
+      const stageEl = h('div', { class: `rd-stage${zoomed ? ' is-zoomed' : ''}` }, prevArrow, leaf, nextArrow);
+
+      // 滑动翻页手势（仅非放大且非标注模式）
+      let swipeStartX = 0;
+      leaf.addEventListener('pointerdown', (e) => {
+        if (!editMode && !zoomed) swipeStartX = e.clientX;
+      });
+      leaf.addEventListener('pointerup', (e) => {
+        if (!editMode && !zoomed && swipeStartX) {
+          const dx = e.clientX - swipeStartX;
+          swipeStartX = 0;
+          if (dx < -70 && pageIndex < pages.length - 1) {
+            flipDir = 'next';
+            pageIndex += 1;
+            renderPageView();
+          } else if (dx > 70 && pageIndex > 0) {
+            flipDir = 'prev';
+            pageIndex -= 1;
+            renderPageView();
+          }
+        }
+      });
+
+      // 底部中英字幕条
+      const subEnEl = h('div', { class: 'rd-sub-en' }, '点击课本上的英文区域即可发音点读');
+      const subZhEl = h('div', { class: 'rd-sub-zh' }, editMode ? '当前为家长标注模式：可在课本上拖拽框选新热区，或点「提取本页草稿」' : '提示：左右滑动或点两侧箭头可仿真翻页');
+      const subSpeakBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🔊 重读');
+      const subMistakeBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '📕 加入错词本');
+      const subBar = h('div', { class: 'rd-subtitle-bar' },
+        h('div', { class: 'rd-sub-texts' }, subEnEl, subZhEl),
+        h('div', { class: 'rd-sub-actions' }, subSpeakBtn, subMistakeBtn),
+      );
+
+      onTap(subSpeakBtn, () => {
+        if (selectedHotspot) player.playHotspot(selectedHotspot, ctx.settings.muted);
+      });
+      onTap(subMistakeBtn, () => {
+        if (!selectedHotspot) return;
+        recordMistake('duo-jijiao', selectedHotspot.textEn, selectedHotspot.textZh || '课本点读生词');
+        subMistakeBtn.textContent = '✓ 已加入错词本';
+      });
+
+      const renderHotspots = () => {
+        hotspotLayer.innerHTML = '';
+        for (const hs of hotspots) {
+          const isActive = selectedHotspot?.id === hs.id;
+          const box = h('div', { class: `rd-hotspot${isActive ? ' is-active' : ''}` },
+            editMode ? h('div', { class: 'rd-hotspot-idx' }, String(hs.order)) : null,
+          );
+          box.style.left = `${hs.x * 100}%`;
+          box.style.top = `${hs.y * 100}%`;
+          box.style.width = `${hs.w * 100}%`;
+          box.style.height = `${hs.h * 100}%`;
+          onTap(box, (e) => {
+            e.stopPropagation();
+            selectedHotspot = hs;
+            subEnEl.textContent = hs.textEn;
+            subZhEl.textContent = hs.textZh || '（待补中文翻译）';
+            subMistakeBtn.textContent = '📕 加入错词本';
+            renderHotspots();
+            if (editMode) renderEditor();
+            else player.playHotspot(hs, ctx.settings.muted);
+          });
+          hotspotLayer.appendChild(box);
+        }
+      };
+
+      onTap(playAllBtn, () => {
+        if (!hotspots.length) return;
+        player.playSequence(hotspots, ctx.settings.muted, (active) => {
+          selectedHotspot = active;
+          if (active) {
+            subEnEl.textContent = active.textEn;
+            subZhEl.textContent = active.textZh || '（待补中文翻译）';
+          }
+          renderHotspots();
+        });
+      });
+
+      // 家长标注侧栏
+      const editorEl = h('div', { class: 'rd-editor' });
+      const renderEditor = () => {
+        editorEl.innerHTML = '';
+        const extractBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '✨ 提取 PDF 本页英文草稿');
+        onTap(extractBtn, async () => {
+          extractBtn.textContent = '正在提取...';
+          hotspots = await extractPdfHotspotsDraft(book, page);
+          if (hotspots.length > 0) selectedHotspot = hotspots[0];
+          renderHotspots();
+          renderEditor();
+        });
+
+        const rotBtn = h('button', { class: 'rd-btn', type: 'button' }, '🔄 顺时针旋转90°');
+        onTap(rotBtn, async () => {
+          page.rotation = (page.rotation + 90) % 360;
+          await savePage(page);
+          img.style.transform = `rotate(${page.rotation}deg)`;
+        });
+
+        editorEl.appendChild(h('div', { style: 'font-size:24px;font-weight:900;' }, '✏️ 家长热区标注与配音'));
+        editorEl.appendChild(h('div', { style: 'font-size:16px;color:#64748b;' }, '在左侧课本上按住拖拽即可画新热区'));
+        if (book.sourceAssetId) editorEl.appendChild(extractBtn);
+        editorEl.appendChild(rotBtn);
+
+        if (!selectedHotspot) {
+          editorEl.appendChild(h('div', { style: 'margin-top:20px;color:#94a3b8;font-size:18px;' }, '请点击或画一个热区进行编辑'));
+          return;
+        }
+        const hs = selectedHotspot;
+        const enInput = h('input', { class: 'rd-input', value: hs.textEn }) as HTMLInputElement;
+        const zhInput = h('input', { class: 'rd-input', value: hs.textZh }) as HTMLInputElement;
+        const orderInput = h('input', { class: 'rd-input', type: 'number', value: String(hs.order) }) as HTMLInputElement;
+
+        const audSel = document.createElement('select');
+        audSel.className = 'rd-select';
+        audSel.appendChild(h('option', { value: '' }, 'AI / TTS 自动发音（无配套录音）'));
+        for (const a of audioAssets) {
+          const opt = h('option', { value: a.id }, `🎵 ${a.name}`) as HTMLOptionElement;
+          if (hs.audioAssetId === a.id) opt.selected = true;
+          audSel.appendChild(opt);
+        }
+
+        const startInput = h('input', { class: 'rd-input', type: 'number', placeholder: '开始毫秒 (可选, 如 0)', value: hs.startMs ? String(hs.startMs) : '' }) as HTMLInputElement;
+        const endInput = h('input', { class: 'rd-input', type: 'number', placeholder: '结束毫秒 (可选, 如 3500)', value: hs.endMs ? String(hs.endMs) : '' }) as HTMLInputElement;
+
+        const saveHsBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '保存并试听');
+        const delHsBtn = h('button', { class: 'rd-btn rd-btn-danger', type: 'button' }, '删除该热区');
+
+        onTap(saveHsBtn, async () => {
+          hs.textEn = enInput.value.trim();
+          hs.textZh = zhInput.value.trim();
+          hs.order = Number(orderInput.value) || 1;
+          hs.audioAssetId = audSel.value || undefined;
+          hs.startMs = startInput.value ? Number(startInput.value) : undefined;
+          hs.endMs = endInput.value ? Number(endInput.value) : undefined;
+          hs.reviewStatus = 'verified';
+          await saveHotspot(hs);
+          hotspots = await getHotspotsByPage(page.id);
+          renderHotspots();
+          player.playHotspot(hs, ctx.settings.muted);
+        });
+
+        onTap(delHsBtn, async () => {
+          await deleteHotspot(hs.id);
+          selectedHotspot = null;
+          hotspots = await getHotspotsByPage(page.id);
+          renderHotspots();
+          renderEditor();
+        });
+
+        editorEl.append(
+          h('div', { class: 'rd-field-label' }, '英文内容'),
+          enInput,
+          h('div', { class: 'rd-field-label' }, '中文翻译'),
+          zhInput,
+          h('div', { class: 'rd-field-label' }, '朗读顺序'),
+          orderInput,
+          h('div', { class: 'rd-field-label' }, '绑定语音（无语音包自动用 AI 发音）'),
+          audSel,
+          h('div', { class: 'rd-field-label' }, '截取片段起止时间（毫秒，可选）'),
+          startInput,
+          endInput,
+          h('div', { style: 'display:flex;gap:10px;margin-top:8px;' }, saveHsBtn, delHsBtn),
+        );
+      };
+
+      // 拖拽画框新建热区
+      let drawStart: { x: number; y: number } | null = null;
+      let drawPreview: HTMLElement | null = null;
+      hotspotLayer.addEventListener('pointerdown', (e) => {
+        if (!editMode || e.target !== hotspotLayer) return;
+        const rect = hotspotLayer.getBoundingClientRect();
+        drawStart = { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+        drawPreview = h('div', { class: 'rd-draw-preview' });
+        hotspotLayer.appendChild(drawPreview);
+      });
+      hotspotLayer.addEventListener('pointermove', (e) => {
+        if (!editMode || !drawStart || !drawPreview) return;
+        const rect = hotspotLayer.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        drawPreview.style.left = `${Math.min(drawStart.x, curX) * 100}%`;
+        drawPreview.style.top = `${Math.min(drawStart.y, curY) * 100}%`;
+        drawPreview.style.width = `${Math.abs(curX - drawStart.x) * 100}%`;
+        drawPreview.style.height = `${Math.abs(curY - drawStart.y) * 100}%`;
+      });
+      hotspotLayer.addEventListener('pointerup', async (e) => {
+        if (!editMode || !drawStart) return;
+        const rect = hotspotLayer.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const w = Math.abs(curX - drawStart.x);
+        const hh = Math.abs(curY - drawStart.y);
+        if (drawPreview && drawPreview.parentNode) drawPreview.parentNode.removeChild(drawPreview);
+        drawPreview = null;
+        const x = Math.min(drawStart.x, curX);
+        const y = Math.min(drawStart.y, curY);
+        drawStart = null;
+        if (w < 0.03 || hh < 0.02) return;
+
+        const newHs: ReaderHotspot = {
+          id: `hs-${Date.now().toString(36)}`,
+          pageId: page.id,
+          x,
+          y,
+          w,
+          h: hh,
+          type: 'sentence',
+          textEn: 'New sentence',
+          textZh: '请填写中文翻译',
+          order: hotspots.length + 1,
+          reviewStatus: 'draft',
+        };
+        await saveHotspot(newHs);
+        hotspots = await getHotspotsByPage(page.id);
+        selectedHotspot = newHs;
+        renderHotspots();
+        renderEditor();
+      });
+
+      const workspace = h('div', { class: 'rd-workspace' }, stageEl, editMode ? editorEl : null);
+      root.appendChild(topbar);
+      root.appendChild(workspace);
+      root.appendChild(subBar);
+
+      try {
+        currentObjectUrl = await renderPageImageUrl(book, page);
+        img.src = currentObjectUrl;
+        if (page.rotation) img.style.transform = `rotate(${page.rotation}deg)`;
+        // 如果是 PDF 且暂无热区，自动尝试提取本页英文草稿
+        if (book.sourceAssetId && hotspots.length === 0) {
+          hotspots = await extractPdfHotspotsDraft(book, page);
+        }
+        renderHotspots();
+        if (editMode) renderEditor();
+      } catch (err) {
+        subEnEl.textContent = '页面渲染失败';
+        subZhEl.textContent = String(err);
+      }
+    };
+
+    await renderPageView();
+  };
+
+  renderShelf();
+
+  return () => {
+    player.stop();
+    revokeCurrentUrl();
+  };
+};
