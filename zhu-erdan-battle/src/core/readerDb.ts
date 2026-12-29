@@ -19,6 +19,8 @@ export interface ReaderPage {
   position: number;
   label: string;
   imageAssetId?: string;
+  imageUrl?: string;
+  lessonAudioUrl?: string;
   pdfPageNo?: number;
   width: number;
   height: number;
@@ -38,6 +40,7 @@ export interface ReaderHotspot {
   order: number;
   reviewStatus: 'draft' | 'verified';
   audioAssetId?: string;
+  audioUrl?: string;
   startMs?: number;
   endMs?: number;
 }
@@ -226,6 +229,64 @@ export async function deleteBookCascade(bookId: string): Promise<void> {
   }
   await txDelete(db, 'progress', bookId);
   await txDelete(db, 'books', bookId);
+}
+
+/** 从内置静态课件 manifest.json 一次性初始化进 IndexedDB（仅写入轻量元数据，图片/音频直接引用本地静态路径） */
+export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<void> {
+  try {
+    const res = await fetch(manifestUrl);
+    if (!res.ok) return;
+    const data = await res.json();
+    const books = await listBooks();
+    if (books.some((b) => b.id === data.id)) return;
+
+    const now = Date.now();
+    await saveBook({
+      id: data.id,
+      title: data.title,
+      edition: data.edition || '冀教版',
+      grade: data.grade || '三年级',
+      term: data.term || '上册',
+      revision: data.revision || '内置课件',
+      schemaVersion: 1,
+      createdAt: now,
+      updatedAt: now + 1000,
+    });
+
+    const baseDir = manifestUrl.replace(/\/[^/]+$/, '');
+    for (const p of data.pages || []) {
+      const pageId = `${data.id}-p${p.position}`;
+      await savePage({
+        id: pageId,
+        bookId: data.id,
+        position: p.position,
+        label: p.label,
+        imageUrl: `${baseDir}/${p.image}`,
+        lessonAudioUrl: p.lessonAudio ? `${baseDir}/audio/${p.lessonAudio}` : undefined,
+        width: p.width || 860,
+        height: p.height || 1100,
+        rotation: 0,
+      });
+      for (let i = 0; i < (p.hotspots || []).length; i++) {
+        const h = p.hotspots[i];
+        await saveHotspot({
+          id: `${pageId}-h${i + 1}`,
+          pageId,
+          x: h.x,
+          y: h.y,
+          w: h.w,
+          h: h.h,
+          type: h.textEn.includes(' ') ? 'sentence' : 'word',
+          textEn: h.textEn,
+          textZh: h.textZh || '',
+          order: h.order || i + 1,
+          reviewStatus: 'draft',
+        });
+      }
+    }
+  } catch {
+    // 忽略预置失败，不影响用户自行导入课件
+  }
 }
 
 export async function ensureSampleBook(): Promise<void> {

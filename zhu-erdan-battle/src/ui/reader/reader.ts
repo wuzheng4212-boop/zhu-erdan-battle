@@ -3,6 +3,7 @@ import { recordMistake } from '../../core/mistakes';
 import {
   deleteBookCascade,
   deleteHotspot,
+  ensureBuiltinManifestBook,
   ensureSampleBook,
   exportBookBackup,
   getAllProgress,
@@ -48,6 +49,7 @@ export const mountReader: MountFn = (root, ctx) => {
   const renderShelf = async () => {
     player.stop();
     revokeCurrentUrl();
+    await ensureBuiltinManifestBook('./books/grade3a/manifest.json');
     await ensureSampleBook();
     const books = await listBooks();
     const progresses = await getAllProgress();
@@ -210,6 +212,28 @@ export const mountReader: MountFn = (root, ctx) => {
       });
 
       const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读本页');
+      const lessonAudioBtn = page.lessonAudioUrl
+        ? h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🎵 播放本课原声')
+        : null;
+      if (lessonAudioBtn && page.lessonAudioUrl) {
+        const url = page.lessonAudioUrl;
+        onTap(lessonAudioBtn, () => {
+          player.playHotspot(
+            {
+              id: 'lesson-audio',
+              pageId: page.id,
+              x: 0, y: 0, w: 0, h: 0,
+              type: 'sentence',
+              textEn: page.label,
+              textZh: '本课原声课文录音',
+              order: 0,
+              reviewStatus: 'verified',
+              audioUrl: url,
+            },
+            ctx.settings.muted,
+          );
+        });
+      }
       const stopBtn = h('button', { class: 'rd-btn', type: 'button' }, '⏹ 停止');
       const zoomBtn = h('button', { class: 'rd-btn', type: 'button' }, zoomed ? '🔍 还原大小' : '🔍 放大');
       const flipBtn = h('button', { class: 'rd-btn', type: 'button' }, flipEnabled ? '✨ 翻页动效:开' : '✨ 翻页动效:关');
@@ -235,7 +259,7 @@ export const mountReader: MountFn = (root, ctx) => {
           backShelfBtn,
           h('div', { class: 'rd-title' }, `${book.title} (${pageIndex + 1}/${pages.length})`),
         ),
-        h('div', { class: 'rd-top-group' }, playAllBtn, stopBtn, zoomBtn, flipBtn, editBtn),
+        h('div', { class: 'rd-top-group' }, lessonAudioBtn, playAllBtn, stopBtn, zoomBtn, flipBtn, editBtn),
       );
 
       // 中央书页舞台

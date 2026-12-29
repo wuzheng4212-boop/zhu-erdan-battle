@@ -1,5 +1,5 @@
 // 课本点读导入与 PDF 按需渲染 / 文字层草稿提取 / 语音队列播放器
-import * as pdfjsLib from 'pdfjs-dist';
+import type * as PdfjsType from 'pdfjs-dist';
 import { speakWord } from '../audio/speech';
 import {
   getAsset,
@@ -14,20 +14,30 @@ import {
   type ReaderPage,
 } from './readerDb';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+let pdfjsPromise: Promise<typeof PdfjsType> | null = null;
+async function getPdfjs(): Promise<typeof PdfjsType> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import('pdfjs-dist/legacy/build/pdf.mjs').then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+      return lib as unknown as typeof PdfjsType;
+    });
+  }
+  return pdfjsPromise;
+}
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 // 缓存已打开的 PDF 文档，避免翻页时重复解析 90MB 大 PDF
-const pdfDocCache = new Map<string, pdfjsLib.PDFDocumentProxy>();
+const pdfDocCache = new Map<string, PdfjsType.PDFDocumentProxy>();
 
-async function getPdfDocument(assetId: string): Promise<pdfjsLib.PDFDocumentProxy> {
+async function getPdfDocument(assetId: string): Promise<PdfjsType.PDFDocumentProxy> {
   const cached = pdfDocCache.get(assetId);
   if (cached) return cached;
   const asset = await getAsset(assetId);
   if (!asset) throw new Error('找不到 PDF 原件资源');
+  const pdfjsLib = await getPdfjs();
   const buf = await asset.blob.arrayBuffer();
   const doc = await pdfjsLib.getDocument({ data: buf }).promise;
   pdfDocCache.set(assetId, doc);
@@ -173,6 +183,9 @@ export async function importAudioFiles(files: File[]): Promise<ReaderAsset[]> {
 
 /** 按需渲染 PDF 某页为高清图片 URL（并自动缓存 imageAssetId 到 IndexedDB，后续翻页秒开） */
 export async function renderPageImageUrl(book: ReaderBook, page: ReaderPage): Promise<string> {
+  if (page.imageUrl) {
+    return page.imageUrl;
+  }
   if (page.imageAssetId) {
     const asset = await getAsset(page.imageAssetId);
     if (asset) return URL.createObjectURL(asset.blob);
@@ -300,12 +313,17 @@ export class ReaderAudioPlayer {
   private async playSingle(hs: ReaderHotspot, muted: boolean, token: number): Promise<void> {
     if (muted || token !== this.playToken) return;
 
-    if (hs.audioAssetId) {
-      const asset = await getAsset(hs.audioAssetId);
-      if (token !== this.playToken) return;
-      if (asset) {
-        const url = URL.createObjectURL(asset.blob);
-        this.currentUrl = url;
+    if (hs.audioUrl || hs.audioAssetId) {
+      let url: string | null = hs.audioUrl || null;
+      if (!url && hs.audioAssetId) {
+        const asset = await getAsset(hs.audioAssetId);
+        if (token !== this.playToken) return;
+        if (asset) {
+          url = URL.createObjectURL(asset.blob);
+          this.currentUrl = url;
+        }
+      }
+      if (url) {
         const audio = new Audio(url);
         this.audioEl = audio;
         const startSec = hs.startMs ? hs.startMs / 1000 : 0;
