@@ -65,14 +65,27 @@ function classifyHotspotText(text: string): HotspotTextKind {
   return 'fragment';
 }
 
-let sentenceZhCache: Record<string, string> | null = null;
-function loadSentenceZhMap(): Promise<Record<string, string> | null> {
+interface SentenceZhStore {
+  reviewed: Record<string, string>;
+  drafts: Record<string, string>;
+}
+let sentenceZhCache: SentenceZhStore | null = null;
+function loadSentenceZhMap(): Promise<SentenceZhStore | null> {
   if (sentenceZhCache) return Promise.resolve(sentenceZhCache);
   if (typeof fetch !== 'function') return Promise.resolve(null);
   return fetch('./books/zh/index.json')
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
-      if (d && typeof d === 'object') sentenceZhCache = d as Record<string, string>;
+      if (d && typeof d === 'object') {
+        if ('reviewed' in d && typeof (d as any).reviewed === 'object') {
+          sentenceZhCache = {
+            reviewed: (d as any).reviewed || {},
+            drafts: (d as any).drafts || {},
+          };
+        } else {
+          sentenceZhCache = { reviewed: d as Record<string, string>, drafts: {} };
+        }
+      }
       return sentenceZhCache;
     })
     .catch(() => null);
@@ -981,12 +994,15 @@ export const mountReader: MountFn = (root, ctx) => {
             const normEn = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
             const dictEntry = isSingleWord ? JIJIAO_2022_IPA_MAP[normEn.replace(/[.!?]+$/, '')] : undefined;
             const dictZh = isSingleWord ? (dictEntry?.zh || lookupWordLocal(hs.textEn).zh) : '';
-            const sentZh = !isSingleWord && kind === 'sentence' ? (sentenceZhCache?.[normEn] || '') : '';
-            const resolvedZh = hs.textZh?.trim() || sentZh || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
+            const revZh = !isSingleWord && kind === 'sentence' ? (sentenceZhCache?.reviewed?.[normEn] || '') : '';
+            const draftZh = !isSingleWord && kind === 'sentence' && !revZh ? (sentenceZhCache?.drafts?.[normEn] || '') : '';
+            const isAiDraft = !hs.textZh?.trim() && !revZh && Boolean(draftZh);
+            const resolvedZh = hs.textZh?.trim() || revZh || draftZh || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
             const missingZh = !resolvedZh;
             const missingLabel = kind === 'fragment'
               ? '待校对片段（OCR未核校）'
               : (isSingleWord ? '暂无词条释义' : '暂无整句译文（待校对）');
+            const displayZh = missingZh ? missingLabel : (isAiDraft ? `AI草译：${resolvedZh}` : resolvedZh);
 
             const keyWords = isSingleWord ? [] : extractKeyWordsForSentence(hs.textEn);
             const wordChipsEl = keyWords.length
@@ -1021,7 +1037,7 @@ export const mountReader: MountFn = (root, ctx) => {
               h('div', { style: 'flex:1;min-width:0;' },
                 h('div', { class: 'rd-sentence-en' }, hs.textEn, isSingleWord && dictEntry?.ipa ? h('span', { class: 'rd-word-ipa', style: 'margin-left:8px;' }, dictEntry.ipa) : null),
                 ...(showZhTranslation
-                  ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}` }, missingZh ? missingLabel : resolvedZh)]
+                  ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}${isAiDraft ? ' is-draft' : ''}` }, displayZh)]
                   : []),
                 wordChipsEl,
               ),
@@ -1030,7 +1046,7 @@ export const mountReader: MountFn = (root, ctx) => {
             const triggerPlay = () => {
               selectedHotspot = hs;
               subEnEl.textContent = hs.textEn;
-              subZhEl.textContent = showZhTranslation ? (resolvedZh || missingLabel) : '';
+              subZhEl.textContent = showZhTranslation ? displayZh : '';
               renderHotspots();
               renderBilingualPanel();
               player.playHotspot(hs, ctx.settings.muted);
