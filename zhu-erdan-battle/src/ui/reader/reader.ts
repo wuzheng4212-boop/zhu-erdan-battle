@@ -56,6 +56,28 @@ function isOcrNoise(text: string): boolean {
   return false;
 }
 
+type HotspotTextKind = 'word' | 'sentence' | 'fragment';
+function classifyHotspotText(text: string): HotspotTextKind {
+  const en = text.replace(/\s+/g, ' ').trim();
+  const words = en.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
+  if (words.length === 1 && /^[A-Za-z]+(?:'[A-Za-z]+)?[.!?]?$/.test(en)) return 'word';
+  if (words.length >= 2 && en.length <= 120 && (/[.?!]$/.test(en) || /^[A-Z]/.test(en))) return 'sentence';
+  return 'fragment';
+}
+
+let sentenceZhCache: Record<string, string> | null = null;
+function loadSentenceZhMap(): Promise<Record<string, string> | null> {
+  if (sentenceZhCache) return Promise.resolve(sentenceZhCache);
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  return fetch('./books/zh/index.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (d && typeof d === 'object') sentenceZhCache = d as Record<string, string>;
+      return sentenceZhCache;
+    })
+    .catch(() => null);
+}
+
 function extractKeyWordsForSentence(sentence: string): Array<{ en: string; ipa: string; zh: string }> {
   const tokens = sentence.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
   const seen = new Set<string>();
@@ -87,6 +109,7 @@ export const mountReader: MountFn = (root, ctx) => {
   let zoomed = false;
   let showBilingualPanel = true;
   let showZhTranslation = loadShowZh();
+  void loadSentenceZhMap();
   let currentObjectUrl: string | null = null;
   let statusMsg = '';
   type ShelfGrade = 'all' | '三年级' | '四年级' | '五年级' | '六年级' | '七年级' | '八年级' | '九年级';
@@ -953,11 +976,17 @@ export const mountReader: MountFn = (root, ctx) => {
         } else {
           for (const hs of cleanList) {
             const isSel = selectedHotspot?.id === hs.id;
-            const isSingleWord = hs.type === 'word' || !hs.textEn.trim().includes(' ');
-            const dictEntry = isSingleWord ? JIJIAO_2022_IPA_MAP[hs.textEn.trim().toLowerCase()] : undefined;
+            const kind = classifyHotspotText(hs.textEn);
+            const isSingleWord = hs.type === 'word' || kind === 'word';
+            const normEn = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
+            const dictEntry = isSingleWord ? JIJIAO_2022_IPA_MAP[normEn.replace(/[.!?]+$/, '')] : undefined;
             const dictZh = isSingleWord ? (dictEntry?.zh || lookupWordLocal(hs.textEn).zh) : '';
-            const resolvedZh = hs.textZh?.trim() || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
+            const sentZh = !isSingleWord && kind === 'sentence' ? (sentenceZhCache?.[normEn] || '') : '';
+            const resolvedZh = hs.textZh?.trim() || sentZh || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
             const missingZh = !resolvedZh;
+            const missingLabel = kind === 'fragment'
+              ? '待校对片段（OCR未核校）'
+              : (isSingleWord ? '暂无词条释义' : '暂无整句译文（待校对）');
 
             const keyWords = isSingleWord ? [] : extractKeyWordsForSentence(hs.textEn);
             const wordChipsEl = keyWords.length
@@ -992,7 +1021,7 @@ export const mountReader: MountFn = (root, ctx) => {
               h('div', { style: 'flex:1;min-width:0;' },
                 h('div', { class: 'rd-sentence-en' }, hs.textEn, isSingleWord && dictEntry?.ipa ? h('span', { class: 'rd-word-ipa', style: 'margin-left:8px;' }, dictEntry.ipa) : null),
                 ...(showZhTranslation
-                  ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}` }, missingZh ? (isSingleWord ? '暂无词条释义' : '暂无整句译文') : resolvedZh)]
+                  ? [h('div', { class: `rd-sentence-zh${missingZh ? ' is-missing' : ''}` }, missingZh ? missingLabel : resolvedZh)]
                   : []),
                 wordChipsEl,
               ),
@@ -1001,7 +1030,7 @@ export const mountReader: MountFn = (root, ctx) => {
             const triggerPlay = () => {
               selectedHotspot = hs;
               subEnEl.textContent = hs.textEn;
-              subZhEl.textContent = showZhTranslation ? (resolvedZh || (isSingleWord ? '暂无词条释义' : '暂无整句译文')) : '';
+              subZhEl.textContent = showZhTranslation ? (resolvedZh || missingLabel) : '';
               renderHotspots();
               renderBilingualPanel();
               player.playHotspot(hs, ctx.settings.muted);
