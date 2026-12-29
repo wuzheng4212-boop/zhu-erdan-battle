@@ -7,6 +7,7 @@ export interface ReaderBook {
   grade: string;
   term: string;
   revision: string;
+  coverUrl?: string;
   sourceAssetId?: string;
   schemaVersion: number;
   createdAt: number;
@@ -238,8 +239,14 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
     if (!res.ok) return;
     const data = await res.json();
     const books = await listBooks();
-    if (books.some((b) => b.id === data.id)) return;
+    const existing = books.find((b) => b.id === data.id);
+    const targetVer = Number(data.schemaVersion) || 1;
+    if (existing && (existing.schemaVersion || 1) >= targetVer) return;
+    if (existing) {
+      await deleteBookCascade(data.id);
+    }
 
+    const baseDir = manifestUrl.replace(/\/[^/]+$/, '');
     const now = Date.now();
     await saveBook({
       id: data.id,
@@ -248,12 +255,11 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
       grade: data.grade || '三年级',
       term: data.term || '上册',
       revision: data.revision || '内置课件',
-      schemaVersion: 1,
+      coverUrl: data.cover ? `${baseDir}/${data.cover}` : undefined,
+      schemaVersion: targetVer,
       createdAt: now,
       updatedAt: now + 1000,
     });
-
-    const baseDir = manifestUrl.replace(/\/[^/]+$/, '');
     for (const p of data.pages || []) {
       const pageId = `${data.id}-p${p.position}`;
       await savePage({

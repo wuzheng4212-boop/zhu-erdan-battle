@@ -1,5 +1,7 @@
 import type { MountFn } from '../../app';
+import { speakWord } from '../../audio/speech';
 import { recordMistake } from '../../core/mistakes';
+import { getBookStudyStats, setCurrentBookId, toggleFavoriteWord } from '../../core/studyPlan';
 import {
   deleteBookCascade,
   deleteHotspot,
@@ -27,23 +29,35 @@ import {
   ReaderAudioPlayer,
   renderPageImageUrl,
 } from '../../core/readerImport';
+import { lookupWordLocal, lookupWordRich, type WordDetail } from '../../data/wordDict';
 import { h, onTap } from '../common/dom';
 
-export const mountReader: MountFn = (root, ctx) => {
+export interface ReaderParams {
+  mode?: 'shelf' | 'book';
+  bookId?: string;
+  keyword?: string;
+}
+
+export const mountReader: MountFn = (root, ctx, rawParams?: ReaderParams) => {
   root.classList.add('sc-reader');
   const player = new ReaderAudioPlayer();
 
   let flipEnabled = true;
   let editMode = false;
   let zoomed = false;
+  let showZh = true;
   let currentObjectUrl: string | null = null;
   let statusMsg = '';
+  let filterGrade = '全部';
+  let filterEdition = '全部';
+  let filterTerm = '全部';
+  let searchKeyword = rawParams?.keyword || '';
 
   const revokeCurrentUrl = () => {
-    if (currentObjectUrl) {
+    if (currentObjectUrl && currentObjectUrl.startsWith('blob:')) {
       URL.revokeObjectURL(currentObjectUrl);
-      currentObjectUrl = null;
     }
+    currentObjectUrl = null;
   };
 
   const renderShelf = async () => {
@@ -58,10 +72,10 @@ export const mountReader: MountFn = (root, ctx) => {
 
     root.innerHTML = '';
 
-    const homeBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 返回首页');
+    const homeBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 点读首页');
     onTap(homeBtn, () => {
       ctx.audio.play('tap');
-      ctx.go('home');
+      ctx.go('readerHub');
     });
 
     const topbar = h('div', { class: 'rd-topbar' },
@@ -76,7 +90,6 @@ export const mountReader: MountFn = (root, ctx) => {
 
     const statusEl = h('div', { class: 'rd-status' }, statusMsg);
 
-    // 隐藏文件选择器
     const pdfInput = document.createElement('input');
     pdfInput.type = 'file';
     pdfInput.accept = 'application/pdf,.pdf';
@@ -137,14 +150,28 @@ export const mountReader: MountFn = (root, ctx) => {
     };
 
     const grid = h('div', { class: 'rd-book-grid' });
-    for (const b of books) {
+    const filteredBooks = books.filter((b) => {
+      if (filterGrade !== '全部' && !b.grade.includes(filterGrade)) return false;
+      if (filterEdition !== '全部' && !b.edition.includes(filterEdition)) return false;
+      if (filterTerm !== '全部' && !b.term.includes(filterTerm) && !b.title.includes(filterTerm)) return false;
+      if (searchKeyword) {
+        const kw = searchKeyword.toLowerCase();
+        const hay = `${b.title} ${b.edition} ${b.grade} ${b.term}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    for (const b of filteredBooks) {
       const isLast = b.id === lastBookId;
+      const bStats = getBookStudyStats(b.id);
       const openBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, isLast ? '继续点读 →' : '打开点读');
       const expBtn = h('button', { class: 'rd-btn', type: 'button' }, '导出备份');
       const delBtn = h('button', { class: 'rd-btn rd-btn-danger', type: 'button' }, '删除');
 
       onTap(openBtn, () => {
         ctx.audio.play('tap');
+        setCurrentBookId(b.id);
         openBook(b);
       });
       onTap(expBtn, async () => {
@@ -162,18 +189,62 @@ export const mountReader: MountFn = (root, ctx) => {
         await renderShelf();
       });
 
+      const coverImg = document.createElement('img');
+      coverImg.className = 'rd-book-cover';
+      coverImg.alt = b.title;
+      coverImg.src = b.coverUrl || './books/grade3a/page_01.jpg';
+      if (!b.coverUrl) {
+        getPagesByBook(b.id).then((ps) => {
+          if (ps[0]) {
+            renderPageImageUrl(b, ps[0]).then((u) => { coverImg.src = u; }).catch(() => {});
+          }
+        });
+      }
+
+      const pageCountMeta = await getPagesByBook(b.id);
       grid.appendChild(
         h('div', { class: 'rd-book-card' },
-          h('div', { class: 'rd-book-badge' }, isLast ? '最近在学' : `${b.edition} · ${b.grade}`),
-          h('div', { class: 'rd-book-title' }, b.title),
-          h('div', { class: 'rd-book-meta' }, `版本：${b.revision || '标准'} · 创建于 ${new Date(b.createdAt).toLocaleDateString()}`),
-          h('div', { class: 'rd-book-actions' }, openBtn, expBtn, delBtn),
+          h('div', { class: 'rd-book-info' },
+            h('div', { class: 'rd-book-badge' }, isLast ? '当前/最近在学' : `${b.edition} · ${b.grade}`),
+            h('div', { class: 'rd-book-title' }, b.title),
+            h('div', { class: 'rd-book-meta' }, `${pageCountMeta.length} 页 · ${bStats.totalWords} 词 · ${b.revision || '标准'}`),
+            h('div', { class: 'rd-book-actions' }, openBtn, expBtn, delBtn),
+          ),
+          coverImg,
         ),
       );
     }
 
+    const filterBar = h('div', { class: 'rd-import-bar' });
+    const kwInput = h('input', { class: 'rd-input', placeholder: '关键词筛选...', value: searchKeyword, style: 'width:220px;font-size:17px;' }) as HTMLInputElement;
+    kwInput.oninput = () => {
+      searchKeyword = kwInput.value.trim();
+      renderShelf();
+    };
+    const mkSel = (opts: string[], cur: string, onChange: (v: string) => void) => {
+      const sel = document.createElement('select');
+      sel.className = 'rd-select';
+      sel.style.width = 'auto';
+      sel.style.fontSize = '17px';
+      for (const o of opts) {
+        const opt = h('option', { value: o }, o) as HTMLOptionElement;
+        if (o === cur) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      sel.onchange = () => onChange(sel.value);
+      return sel;
+    };
+    filterBar.append(
+      h('span', { style: 'font-weight:800;font-size:18px;' }, '筛选：'),
+      mkSel(['全部', '小学', '初中', '高中'], filterGrade, (v) => { filterGrade = v; renderShelf(); }),
+      mkSel(['全部', '冀教版', '人教PEP', '外研版', '自定义'], filterEdition, (v) => { filterEdition = v; renderShelf(); }),
+      mkSel(['全部', '上册', '下册'], filterTerm, (v) => { filterTerm = v; renderShelf(); }),
+      kwInput,
+    );
+
     const shelf = h('div', { class: 'rd-shelf' },
       h('div', { class: 'rd-import-bar' }, pdfBtn, imgBtn, audBtn, statusEl),
+      filterBar,
       grid,
     );
 
@@ -189,6 +260,7 @@ export const mountReader: MountFn = (root, ctx) => {
     let pageIndex = prog ? Math.max(0, pages.findIndex((p) => p.id === prog.lastPageId)) : 0;
     let hotspots: ReaderHotspot[] = [];
     let selectedHotspot: ReaderHotspot | null = null;
+    let pickedWord: WordDetail | null = null;
     let audioAssets: ReaderAsset[] = await listAudioAssets();
     let flipDir: 'next' | 'prev' | null = null;
 
@@ -204,16 +276,25 @@ export const mountReader: MountFn = (root, ctx) => {
         selectedHotspot = null;
       }
 
-      // 顶部栏
       const backShelfBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 书架');
       onTap(backShelfBtn, () => {
         ctx.audio.play('tap');
-        renderShelf();
+        if (rawParams?.mode === 'book' && rawParams.bookId) {
+    ensureBuiltinManifestBook('./books/grade3a/manifest.json').then(() =>
+      listBooks().then((bs) => {
+        const target = bs.find((x) => x.id === rawParams.bookId);
+        if (target) openBook(target);
+        else renderShelf();
+      }),
+    );
+  } else {
+    renderShelf();
+  }
       });
 
-      const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读本页');
+      const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读');
       const lessonAudioBtn = page.lessonAudioUrl
-        ? h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🎵 播放本课原声')
+        ? h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🎵 本课原声')
         : null;
       if (lessonAudioBtn && page.lessonAudioUrl) {
         const url = page.lessonAudioUrl;
@@ -234,19 +315,20 @@ export const mountReader: MountFn = (root, ctx) => {
           );
         });
       }
+
       const stopBtn = h('button', { class: 'rd-btn', type: 'button' }, '⏹ 停止');
-      const zoomBtn = h('button', { class: 'rd-btn', type: 'button' }, zoomed ? '🔍 还原大小' : '🔍 放大');
-      const flipBtn = h('button', { class: 'rd-btn', type: 'button' }, flipEnabled ? '✨ 翻页动效:开' : '✨ 翻页动效:关');
-      const editBtn = h('button', { class: `rd-btn${editMode ? ' rd-btn-amber' : ''}`, type: 'button' }, editMode ? '✓ 完成标注' : '✏️ 家长标注');
+      const zoomBtn = h('button', { class: 'rd-btn', type: 'button' }, zoomed ? '🔍 还原' : '🔍 放大');
+      const flipBtn = h('button', { class: 'rd-btn', type: 'button' }, flipEnabled ? '✨ 翻页:开' : '✨ 翻页:关');
+      const editBtn = h('button', { class: `rd-btn${editMode ? ' rd-btn-amber' : ''}`, type: 'button' }, editMode ? '✓ 完成标注' : '✏️ 标注');
 
       onTap(zoomBtn, () => {
         zoomed = !zoomed;
         stageEl.classList.toggle('is-zoomed', zoomed);
-        zoomBtn.textContent = zoomed ? '🔍 还原大小' : '🔍 放大';
+        zoomBtn.textContent = zoomed ? '🔍 还原' : '🔍 放大';
       });
       onTap(flipBtn, () => {
         flipEnabled = !flipEnabled;
-        flipBtn.textContent = flipEnabled ? '✨ 翻页动效:开' : '✨ 翻页动效:关';
+        flipBtn.textContent = flipEnabled ? '✨ 翻页:开' : '✨ 翻页:关';
       });
       onTap(editBtn, () => {
         editMode = !editMode;
@@ -296,7 +378,7 @@ export const mountReader: MountFn = (root, ctx) => {
 
       const stageEl = h('div', { class: `rd-stage${zoomed ? ' is-zoomed' : ''}` }, prevArrow, leaf, nextArrow);
 
-      // 滑动翻页手势（仅非放大且非标注模式）
+      // 滑动翻页手势
       let swipeStartX = 0;
       leaf.addEventListener('pointerdown', (e) => {
         if (!editMode && !zoomed) swipeStartX = e.clientX;
@@ -317,24 +399,133 @@ export const mountReader: MountFn = (root, ctx) => {
         }
       });
 
-      // 底部中英字幕条
-      const subEnEl = h('div', { class: 'rd-sub-en' }, '点击课本上的英文区域即可发音点读');
-      const subZhEl = h('div', { class: 'rd-sub-zh' }, editMode ? '当前为家长标注模式：可在课本上拖拽框选新热区，或点「提取本页草稿」' : '提示：左右滑动或点两侧箭头可仿真翻页');
-      const subSpeakBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🔊 重读');
-      const subMistakeBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '📕 加入错词本');
-      const subBar = h('div', { class: 'rd-subtitle-bar' },
-        h('div', { class: 'rd-sub-texts' }, subEnEl, subZhEl),
-        h('div', { class: 'rd-sub-actions' }, subSpeakBtn, subMistakeBtn),
-      );
+      // 右侧（或竖屏下方）中英文对照课文 & 单词详解面板
+      const sidePanel = h('div', { class: 'rd-side-panel' });
+      const zhToggleBtn = h('button', { class: `rd-btn${showZh ? ' rd-btn-primary' : ''}`, type: 'button' }, showZh ? '中文对照：开' : '中文对照：关');
+      const transcriptEl = h('div', { class: 'rd-transcript' });
+      const wordDetailEl = h('div', { class: 'rd-word-detail' });
 
-      onTap(subSpeakBtn, () => {
-        if (selectedHotspot) player.playHotspot(selectedHotspot, ctx.settings.muted);
+      onTap(zhToggleBtn, () => {
+        showZh = !showZh;
+        zhToggleBtn.textContent = showZh ? '中文对照：开' : '中文对照：关';
+        zhToggleBtn.classList.toggle('rd-btn-primary', showZh);
+        renderTranscript();
       });
-      onTap(subMistakeBtn, () => {
-        if (!selectedHotspot) return;
-        recordMistake('duo-jijiao', selectedHotspot.textEn, selectedHotspot.textZh || '课本点读生词');
-        subMistakeBtn.textContent = '✓ 已加入错词本';
-      });
+
+      const renderWordDetail = () => {
+        wordDetailEl.innerHTML = '';
+        if (!pickedWord) {
+          wordDetailEl.appendChild(
+            h('div', { style: 'font-size:19px;color:#0369a1;font-weight:700;' }, '💡 提示：点击上方任意英文单词，可查看音标、读音、中文意思及例句发音！'),
+          );
+          return;
+        }
+        const d = pickedWord;
+        const spkWordBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🔊 读单词');
+        const addFavBtn = h('button', { class: 'rd-btn', type: 'button' }, '⭐ 收藏');
+        const addMkBtn = h('button', { class: 'rd-btn rd-btn-amber', type: 'button' }, '📕 错词本');
+        const spkExBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 读例句');
+
+        onTap(spkWordBtn, () => speakWord(d.word, ctx.settings.muted));
+        onTap(spkExBtn, () => speakWord(d.exampleEn, ctx.settings.muted));
+        onTap(addFavBtn, () => {
+          const fav = toggleFavoriteWord({ id: d.word, bookId: book.id, unit: page.label, en: d.word, phonetic: d.phonetic, zh: d.zh });
+          addFavBtn.textContent = fav ? '⭐ 已收藏' : '⭐ 收藏';
+        });
+        onTap(addMkBtn, () => {
+          recordMistake('duo-jijiao', d.word, d.zh);
+          addMkBtn.textContent = '✓ 已加入';
+        });
+
+        wordDetailEl.append(
+          h('div', { class: 'rd-wd-head' },
+            h('div', {},
+              h('span', { class: 'rd-wd-word' }, d.word),
+              d.phonetic ? h('span', { class: 'rd-wd-phonetic' }, d.phonetic) : null,
+            ),
+            h('div', { style: 'display:flex;gap:8px;' }, spkWordBtn, addFavBtn, addMkBtn),
+          ),
+          h('div', { class: 'rd-wd-zh' }, d.zh),
+          h('div', { class: 'rd-wd-ex' },
+            h('div', {},
+              h('div', { class: 'rd-wd-ex-en' }, d.exampleEn),
+              showZh ? h('div', { class: 'rd-wd-ex-zh' }, d.exampleZh) : null,
+            ),
+            spkExBtn,
+          ),
+        );
+      };
+
+      const pickWordToken = async (rawToken: string, sentence: string) => {
+        const clean = rawToken.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '').trim();
+        if (!clean) return;
+        speakWord(clean, ctx.settings.muted);
+        pickedWord = lookupWordLocal(clean, sentence);
+        renderWordDetail();
+        renderTranscript();
+        const rich = await lookupWordRich(clean, sentence);
+        if (pickedWord?.word.toLowerCase() === rich.word.toLowerCase()) {
+          pickedWord = rich;
+          renderWordDetail();
+        }
+      };
+
+      const renderTranscript = () => {
+        transcriptEl.innerHTML = '';
+        if (!hotspots.length) {
+          transcriptEl.appendChild(
+            h('div', { style: 'text-align:center;color:#94a3b8;font-size:20px;padding:40px 10px;' }, '本页暂无英文课文热区（可点右上角「✏️ 标注」添加）'),
+          );
+          return;
+        }
+        for (const hs of hotspots) {
+          const isActive = selectedHotspot?.id === hs.id;
+          const chipsWrap = h('div', { class: 'rd-word-chips' });
+          const tokens = hs.textEn.split(/\s+/).filter(Boolean);
+          for (const tk of tokens) {
+            const clean = tk.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '').toLowerCase();
+            const isPicked = pickedWord && clean && pickedWord.word.toLowerCase() === clean;
+            const chip = h('button', { class: `rd-word-chip${isPicked ? ' is-picked' : ''}`, type: 'button' }, tk);
+            onTap(chip, (e) => {
+              e.stopPropagation();
+              selectedHotspot = hs;
+              renderHotspots();
+              pickWordToken(tk, hs.textEn);
+            });
+            chipsWrap.appendChild(chip);
+          }
+
+          const linePlayBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:4px 12px;font-size:16px;' }, '🔊 整句');
+          onTap(linePlayBtn, (e) => {
+            e.stopPropagation();
+            selectedHotspot = hs;
+            renderHotspots();
+            renderTranscript();
+            player.playHotspot(hs, ctx.settings.muted);
+          });
+
+          const card = h('div', { class: `rd-line-card${isActive ? ' is-active' : ''}` },
+            h('div', { class: 'rd-line-top' }, chipsWrap, linePlayBtn),
+            h('div', { class: `rd-line-zh${showZh ? '' : ' is-hidden'}` }, hs.textZh || '（点击英文单词可查音标与释义）'),
+          );
+          onTap(card, () => {
+            selectedHotspot = hs;
+            renderHotspots();
+            renderTranscript();
+            player.playHotspot(hs, ctx.settings.muted);
+          });
+          transcriptEl.appendChild(card);
+        }
+      };
+
+      sidePanel.appendChild(
+        h('div', { class: 'rd-side-header' },
+          h('div', { class: 'rd-side-title' }, '📝 中英文对照课文'),
+          zhToggleBtn,
+        ),
+      );
+      sidePanel.appendChild(transcriptEl);
+      sidePanel.appendChild(wordDetailEl);
 
       const renderHotspots = () => {
         hotspotLayer.innerHTML = '';
@@ -350,10 +541,8 @@ export const mountReader: MountFn = (root, ctx) => {
           onTap(box, (e) => {
             e.stopPropagation();
             selectedHotspot = hs;
-            subEnEl.textContent = hs.textEn;
-            subZhEl.textContent = hs.textZh || '（待补中文翻译）';
-            subMistakeBtn.textContent = '📕 加入错词本';
             renderHotspots();
+            renderTranscript();
             if (editMode) renderEditor();
             else player.playHotspot(hs, ctx.settings.muted);
           });
@@ -365,11 +554,8 @@ export const mountReader: MountFn = (root, ctx) => {
         if (!hotspots.length) return;
         player.playSequence(hotspots, ctx.settings.muted, (active) => {
           selectedHotspot = active;
-          if (active) {
-            subEnEl.textContent = active.textEn;
-            subZhEl.textContent = active.textZh || '（待补中文翻译）';
-          }
           renderHotspots();
+          renderTranscript();
         });
       });
 
@@ -393,7 +579,7 @@ export const mountReader: MountFn = (root, ctx) => {
           img.style.transform = `rotate(${page.rotation}deg)`;
         });
 
-        editorEl.appendChild(h('div', { style: 'font-size:24px;font-weight:900;' }, '✏️ 家长热区标注与配音'));
+        editorEl.appendChild(h('div', { style: 'font-size:22px;font-weight:900;' }, '✏️ 家长热区标注与配音'));
         editorEl.appendChild(h('div', { style: 'font-size:16px;color:#64748b;' }, '在左侧课本上按住拖拽即可画新热区'));
         if (book.sourceAssetId) editorEl.appendChild(extractBtn);
         editorEl.appendChild(rotBtn);
@@ -433,6 +619,7 @@ export const mountReader: MountFn = (root, ctx) => {
           await saveHotspot(hs);
           hotspots = await getHotspotsByPage(page.id);
           renderHotspots();
+          renderTranscript();
           player.playHotspot(hs, ctx.settings.muted);
         });
 
@@ -441,6 +628,7 @@ export const mountReader: MountFn = (root, ctx) => {
           selectedHotspot = null;
           hotspots = await getHotspotsByPage(page.id);
           renderHotspots();
+          renderTranscript();
           renderEditor();
         });
 
@@ -511,34 +699,44 @@ export const mountReader: MountFn = (root, ctx) => {
         hotspots = await getHotspotsByPage(page.id);
         selectedHotspot = newHs;
         renderHotspots();
+        renderTranscript();
         renderEditor();
       });
 
-      const workspace = h('div', { class: 'rd-workspace' }, stageEl, editMode ? editorEl : null);
+      const workspace = h('div', { class: 'rd-workspace' }, stageEl, editMode ? editorEl : sidePanel);
       root.appendChild(topbar);
       root.appendChild(workspace);
-      root.appendChild(subBar);
 
       try {
         currentObjectUrl = await renderPageImageUrl(book, page);
         img.src = currentObjectUrl;
         if (page.rotation) img.style.transform = `rotate(${page.rotation}deg)`;
-        // 如果是 PDF 且暂无热区，自动尝试提取本页英文草稿
         if (book.sourceAssetId && hotspots.length === 0) {
           hotspots = await extractPdfHotspotsDraft(book, page);
         }
         renderHotspots();
+        renderTranscript();
+        renderWordDetail();
         if (editMode) renderEditor();
       } catch (err) {
-        subEnEl.textContent = '页面渲染失败';
-        subZhEl.textContent = String(err);
+        transcriptEl.innerHTML = `<div style="color:#ef4444;font-size:20px;">页面渲染失败：${String(err)}</div>`;
       }
     };
 
     await renderPageView();
   };
 
-  renderShelf();
+  if (rawParams?.mode === 'book' && rawParams.bookId) {
+    ensureBuiltinManifestBook('./books/grade3a/manifest.json').then(() =>
+      listBooks().then((bs) => {
+        const target = bs.find((x) => x.id === rawParams.bookId);
+        if (target) openBook(target);
+        else renderShelf();
+      }),
+    );
+  } else {
+    renderShelf();
+  }
 
   return () => {
     player.stop();

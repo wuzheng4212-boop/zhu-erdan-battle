@@ -12,8 +12,21 @@ import { mountRush } from './ui/rush/rush';
 import { mountDuolingo } from './ui/duolingo/duolingo';
 import { mountMistakes } from './ui/screens/mistakes';
 import { mountReader } from './ui/reader/reader';
+import { mountReaderHub } from './ui/reader/hub';
+import { mountVocabStudy } from './ui/reader/vocabStudy';
 
-export type ScreenName = 'home' | 'setup' | 'battle' | 'rush' | 'duolingo' | 'reader' | 'mistakes' | 'result' | 'lists';
+export type ScreenName =
+  | 'home'
+  | 'setup'
+  | 'battle'
+  | 'rush'
+  | 'duolingo'
+  | 'reader'
+  | 'readerHub'
+  | 'readerVocab'
+  | 'mistakes'
+  | 'result'
+  | 'lists';
 
 export interface AppContext {
   /** 切换界面。params 的类型见各界面说明（battle: BattleParams，result: ResultParams，其余无参数）。 */
@@ -38,6 +51,8 @@ const SCREENS: Record<ScreenName, MountFn> = {
   rush: mountRush,
   duolingo: mountDuolingo,
   reader: mountReader,
+  readerHub: mountReaderHub,
+  readerVocab: mountVocabStudy,
   mistakes: mountMistakes,
 };
 
@@ -53,8 +68,15 @@ export function startApp(host: HTMLElement): AppContext {
   viewport.appendChild(stage);
   host.appendChild(viewport);
 
+  let currentScreen: ScreenName = 'home';
   const fit = () => {
-    const s = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    const portrait = window.innerHeight > window.innerWidth && (currentScreen === 'reader' || currentScreen === 'readerHub' || currentScreen === 'readerVocab');
+    const w = portrait ? STAGE_H : STAGE_W;
+    const h = portrait ? STAGE_W : STAGE_H;
+    stage.style.width = `${w}px`;
+    stage.style.height = `${h}px`;
+    stage.classList.toggle('is-portrait', portrait);
+    const s = Math.min(window.innerWidth / w, window.innerHeight / h);
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
   };
   window.addEventListener('resize', fit);
@@ -84,6 +106,7 @@ export function startApp(host: HTMLElement): AppContext {
 
   const ctx: AppContext = {
     go(screen, params) {
+      currentScreen = screen;
       try {
         if (unmount) unmount();
       } catch (err) {
@@ -96,6 +119,7 @@ export function startApp(host: HTMLElement): AppContext {
       root.className = `screen screen-${screen}`;
       stage.appendChild(root);
       unmount = SCREENS[screen](root, ctx, params);
+      fit();
     },
     audio,
     get settings() {

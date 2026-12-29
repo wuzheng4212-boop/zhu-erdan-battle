@@ -1,4 +1,4 @@
-// 英文单词发音模块：优先使用 HTTPS 在线标准美音（兼容安卓 WebView），离线时自动回退系统 TTS
+// 英文单词/句子发音模块：优先使用 HTTPS 在线标准美音（兼容安卓 WebView），失败/离线自动回退系统 TTS
 
 let currentAudio: HTMLAudioElement | null = null;
 const audioCache = new Map<string, string>();
@@ -9,7 +9,10 @@ function speakWithTts(text: string): void {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'en-US';
-    utter.rate = 0.92;
+    utter.rate = 0.9;
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    const enVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+    if (enVoice) utter.voice = enVoice;
     window.speechSynthesis.speak(utter);
   } catch {
     // 忽略部分 WebView 不支持 TTS 的异常
@@ -18,7 +21,11 @@ function speakWithTts(text: string): void {
 
 export function speakWord(word: string, muted = false): void {
   if (muted) return;
-  const clean = word.replace(/\.{2,}/g, ' ').replace(/\s+/g, ' ').trim();
+  const clean = word
+    .replace(/\.{2,}/g, ' ')
+    .replace(/[^A-Za-z0-9'\s,?!.-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!clean) return;
 
   try {

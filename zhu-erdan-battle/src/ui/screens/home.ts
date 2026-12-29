@@ -87,7 +87,7 @@ export const mountHome: MountFn = (root, ctx) => {
   });
   onTap(readerBtn, () => {
     ctx.audio.play('tap');
-    ctx.go('reader');
+    ctx.go('readerHub');
   });
   onTap(mistakesBtn, () => {
     ctx.audio.play('tap');
