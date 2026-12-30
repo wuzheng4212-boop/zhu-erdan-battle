@@ -3,7 +3,7 @@ declare const __APP_EDITION__: string | undefined;
 declare const __APP_CHANNEL__: string | undefined;
 
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.7';
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.8';
 
 export const APP_EDITION =
   typeof __APP_EDITION__ !== 'undefined' ? __APP_EDITION__ : '离线完整版';

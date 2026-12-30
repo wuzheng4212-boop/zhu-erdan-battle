@@ -21,11 +21,12 @@ public class MainActivity extends BridgeActivity {
         long versionCode = resolveVersionCode();
         isolateLegacyShellCachesBeforeLoad(versionCode);
 
-        // 版本化原生入口：保持同源 https://localhost 以完整保留 IndexedDB / localStorage，
-        // 同时通过版本参数彻底绕过任何残留旧 Service Worker 对 ./ 或 ./index.html 的缓存命中。
+        // 版本化原生入口：必须以 '/' 开头以拼接为 https://localhost/index.html?appv=...，
+        // 保持同源 https://localhost 完整保留 IndexedDB / localStorage，同时绕过任何残留旧 SW 缓存。
+        String safeStartPath = normalizeStartPath("/index.html?appv=" + versionCode);
         this.config = new CapConfig.Builder(this)
             .setAllowMixedContent(false)
-            .setStartPath("index.html?appv=" + versionCode)
+            .setStartPath(safeStartPath)
             .create();
 
         super.onCreate(savedInstanceState);
@@ -37,6 +38,14 @@ public class MainActivity extends BridgeActivity {
                 webView.clearCache(false);
             }
         }
+    }
+
+    private static String normalizeStartPath(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return "/index.html";
+        }
+        String trimmed = path.trim();
+        return trimmed.startsWith("/") ? trimmed : "/" + trimmed;
     }
 
     private long resolveVersionCode() {
