@@ -59,5 +59,6 @@ describe('SmartEdu GS external link security', () => {
     expect(src).toContain('ZhuerdanExternalBrowser');
     expect(src).toContain('Intent.ACTION_VIEW');
     expect(src).toContain('Intent.CATEGORY_BROWSABLE');
+    expect(src).not.toContain('resolveActivity');
   });
 });

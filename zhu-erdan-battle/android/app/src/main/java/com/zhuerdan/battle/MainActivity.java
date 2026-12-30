@@ -59,9 +59,6 @@ public class MainActivity extends BridgeActivity {
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SMARTEDU_GS_URL));
                 intent.addCategory(Intent.CATEGORY_BROWSABLE);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (intent.resolveActivity(getPackageManager()) == null) {
-                    return false;
-                }
                 startActivity(intent);
                 return true;
             } catch (ActivityNotFoundException | SecurityException e) {
