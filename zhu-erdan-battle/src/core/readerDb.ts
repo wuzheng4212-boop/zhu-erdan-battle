@@ -287,21 +287,74 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
           await saveBook(existingBook);
         }
 
+        const needsHotspotsUpgrade =
+          Boolean(data.revision) && existingBook.revision !== data.revision;
         const needsAudioSync =
-          !existingPages.some((p) => Boolean(p.lessonAudioUrl)) &&
-          (data.pages || []).some((p: any) => Boolean(p.lessonAudio));
-        if (needsAudioSync) {
+          needsHotspotsUpgrade ||
+          (!existingPages.some((p) => Boolean(p.lessonAudioUrl)) &&
+            (data.pages || []).some((p: any) => Boolean(p.lessonAudio)));
+        if (needsAudioSync || needsHotspotsUpgrade) {
           const byPos = new Map<number, any>();
           for (const mp of data.pages || []) byPos.set(mp.position, mp);
           for (const ep of existingPages) {
             const mp = byPos.get(ep.position);
-            if (mp && (mp.lessonAudio || (mp.audios && mp.audios.length))) {
+            if (!mp) continue;
+            if (mp.lessonAudio || (mp.audios && mp.audios.length)) {
               ep.lessonAudioUrl = mp.lessonAudio ? `${baseDir}/audio/${mp.lessonAudio}` : undefined;
               ep.pageAudios = Array.isArray(mp.audios)
                 ? mp.audios.map((a: any) => ({ title: String(a.title || ''), url: `${baseDir}/audio/${a.file}` }))
                 : undefined;
               await savePage(ep);
             }
+            if (needsHotspotsUpgrade && Array.isArray(mp.hotspots)) {
+              const oldHs = await getHotspotsByPage(ep.id);
+              const builtinPrefix = `${ep.id}-h`;
+              const userManualHs = oldHs.filter((h) => !h.id.startsWith(builtinPrefix));
+              const oldZhByText = new Map<string, { textZh: string; startMs?: number; endMs?: number }>();
+              for (const h of oldHs) {
+                const k = (h.textEn || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                if (k && (h.textZh?.trim() || typeof h.startMs === 'number')) {
+                  oldZhByText.set(k, { textZh: h.textZh || '', startMs: h.startMs, endMs: h.endMs });
+                }
+              }
+              const db = await openDb();
+              await new Promise<void>((resolve, reject) => {
+                const tx = db.transaction(['hotspots'], 'readwrite');
+                const hsStore = tx.objectStore('hotspots');
+                for (const oh of oldHs) {
+                  if (oh.id.startsWith(builtinPrefix)) hsStore.delete(oh.id);
+                }
+                for (let i = 0; i < mp.hotspots.length; i++) {
+                  const mh = mp.hotspots[i];
+                  const k = String(mh.textEn || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                  const prev = oldZhByText.get(k);
+                  hsStore.put({
+                    id: `${ep.id}-h${i + 1}`,
+                    pageId: ep.id,
+                    x: mh.x,
+                    y: mh.y,
+                    w: mh.w,
+                    h: mh.h,
+                    type: mh.textEn.includes(' ') ? 'sentence' : 'word',
+                    textEn: mh.textEn,
+                    textZh: prev?.textZh || mh.textZh || '',
+                    order: mh.order || i + 1,
+                    reviewStatus: mh.reviewStatus === 'verified' ? 'verified' : 'draft',
+                    startMs: typeof mh.startMs === 'number' ? mh.startMs : prev?.startMs,
+                    endMs: typeof mh.endMs === 'number' ? mh.endMs : prev?.endMs,
+                  });
+                }
+                for (const uh of userManualHs) {
+                  hsStore.put(uh);
+                }
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+              });
+            }
+          }
+          if (needsHotspotsUpgrade) {
+            existingBook.revision = data.revision;
+            await saveBook(existingBook);
           }
         }
         return;
@@ -359,7 +412,7 @@ export async function ensureBuiltinManifestBook(manifestUrl: string): Promise<vo
             textEn: h.textEn,
             textZh: h.textZh || '',
             order: h.order || i + 1,
-            reviewStatus: 'draft',
+            reviewStatus: h.reviewStatus === 'verified' ? 'verified' : 'draft',
           });
         }
       }

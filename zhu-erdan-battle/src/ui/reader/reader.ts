@@ -101,6 +101,37 @@ function saveShowZh(v: boolean): void {
   } catch {}
 }
 
+function isUnverifiedFragment(hs: ReaderHotspot): boolean {
+  return hs.reviewStatus !== 'verified' && classifyHotspotText(hs.textEn) === 'fragment';
+}
+
+interface ActivityRange {
+  matched: boolean;
+  label: string;
+  yMin: number;
+  yMax: number;
+}
+
+function resolvePageAudioActivityRange(audioTitle: string, hotspots: ReaderHotspot[]): ActivityRange {
+  const actMatch = /_(\d+)\s+([A-Za-z][^_]*)$/.exec(audioTitle.trim()) || /^(\d+)\s+([A-Za-z].*)$/.exec(audioTitle.trim());
+  if (!actMatch) return { matched: false, label: audioTitle, yMin: 0, yMax: 1 };
+  const targetNum = actMatch[1];
+  const headers = hotspots
+    .filter((h) => /^\d+\s+[A-Z][a-z]+/.test(h.textEn.trim()))
+    .slice()
+    .sort((a, b) => a.y - b.y);
+  const idx = headers.findIndex((h) => h.textEn.trim().startsWith(`${targetNum} `));
+  if (idx < 0) return { matched: false, label: audioTitle, yMin: 0, yMax: 1 };
+  const cur = headers[idx];
+  const next = headers[idx + 1];
+  return {
+    matched: true,
+    label: cur.textEn.trim(),
+    yMin: Math.max(0, cur.y - 0.015),
+    yMax: next ? Math.max(cur.y + 0.02, next.y - 0.008) : 0.94,
+  };
+}
+
 function isOcrNoise(text: string): boolean {
   const t = text.trim();
   if (!t || !/[A-Za-z]{2,}/.test(t)) return true;
@@ -519,9 +550,22 @@ export const mountReader: MountFn = (root, ctx) => {
           }
         }
       }
-      const alignedHotspots = hotspots.filter(
-        (hs) => typeof hs.startMs === 'number' && typeof hs.endMs === 'number' && hs.endMs > hs.startMs,
-      );
+      const pageAudios = page.pageAudios && page.pageAudios.length > 0
+        ? page.pageAudios
+        : (page.lessonAudioUrl || page.lessonAudioAssetId)
+          ? [{ title: '本课原声', url: page.lessonAudioUrl || '', assetId: page.lessonAudioAssetId }]
+          : [];
+      const primaryAudioTitle = pageAudios[0]?.title || '';
+      const primaryActRange = pageAudios.length === 1
+        ? resolvePageAudioActivityRange(primaryAudioTitle, hotspots)
+        : { matched: false, label: primaryAudioTitle, yMin: 0, yMax: 1 };
+
+      const alignedHotspots = hotspots.filter((hs) => {
+        if (typeof hs.startMs !== 'number' || typeof hs.endMs !== 'number' || hs.endMs <= hs.startMs) return false;
+        if (isUnverifiedFragment(hs)) return false;
+        if (primaryActRange.matched && (hs.y < primaryActRange.yMin || hs.y >= primaryActRange.yMax)) return false;
+        return true;
+      });
       if (selectedHotspot && !hotspots.some((x) => x.id === selectedHotspot?.id)) {
         selectedHotspot = null;
       }
@@ -535,11 +579,6 @@ export const mountReader: MountFn = (root, ctx) => {
       });
 
       const playAllBtn = h('button', { class: 'rd-btn rd-btn-green', type: 'button' }, '🔊 连续朗读本页');
-      const pageAudios = page.pageAudios && page.pageAudios.length > 0
-        ? page.pageAudios
-        : (page.lessonAudioUrl || page.lessonAudioAssetId)
-          ? [{ title: '本课原声', url: page.lessonAudioUrl || '', assetId: page.lessonAudioAssetId }]
-          : [];
 
       let seekSliderEl: HTMLInputElement | null = null;
       let syncTimeEl: HTMLElement | null = null;
@@ -571,11 +610,19 @@ export const mountReader: MountFn = (root, ctx) => {
       };
 
       const playSingleHotspotPreferLesson = (hs: ReaderHotspot) => {
+        if (isUnverifiedFragment(hs)) {
+          player.stop();
+          subEnEl.textContent = hs.textEn;
+          subZhEl.textContent = '待核实片段（未复核，暂不生成或播放 AI 发音与译文）';
+          return;
+        }
         const hasAlignedSlice =
           typeof hs.startMs === 'number' &&
           typeof hs.endMs === 'number' &&
           hs.endMs > hs.startMs;
-        if (!hs.audioUrl && !hs.audioAssetId && hasAlignedSlice && pageAudios.length > 0) {
+        const inPrimaryActivity =
+          !primaryActRange.matched || (hs.y >= primaryActRange.yMin && hs.y < primaryActRange.yMax);
+        if (!hs.audioUrl && !hs.audioAssetId && hasAlignedSlice && pageAudios.length > 0 && inPrimaryActivity) {
           const only = pageAudios[0];
           void player.playHotspot(
             {
@@ -592,10 +639,14 @@ export const mountReader: MountFn = (root, ctx) => {
 
       let lessonDurationMs = 0;
       const startLessonAudioSync = (au: { title: string; url: string; assetId?: string }, idx = 0) => {
+        const actRange = resolvePageAudioActivityRange(au.title || '', hotspots);
+        const scopedAligned = alignedHotspots.filter(
+          (hs) => !actRange.matched || (hs.y >= actRange.yMin && hs.y < actRange.yMax),
+        );
         subEnEl.textContent = au.title || page.label;
-        subZhEl.textContent = alignedHotspots.length > 0
-          ? `正在播放本课原声（句级同步 · 已对齐 ${alignedHotspots.length} 句）`
-          : '正在播放本课原声（课级联动 · 未句级对齐）';
+        subZhEl.textContent = scopedAligned.length > 0
+          ? `正在播放原声（${actRange.matched ? actRange.label + ' · ' : ''}句级同步 ${scopedAligned.length} 句）`
+          : `正在播放原声（${actRange.matched ? actRange.label + ' · ' : ''}课级联动 · 未句级对齐）`;
         if (syncPauseBtn) syncPauseBtn.textContent = '⏸ 暂停';
         void player.playLessonWithSync(
           au.url || undefined,
@@ -609,8 +660,8 @@ export const mountReader: MountFn = (root, ctx) => {
             if (syncTimeEl) {
               syncTimeEl.textContent = `${formatMs(curMs)} / ${formatMs(lessonDurationMs)}`;
             }
-            if (alignedHotspots.length > 0) {
-              const hit = alignedHotspots.find((hs) => curMs >= (hs.startMs || 0) && curMs <= (hs.endMs || 0)) || null;
+            if (scopedAligned.length > 0) {
+              const hit = scopedAligned.find((hs) => curMs >= (hs.startMs || 0) && curMs <= (hs.endMs || 0)) || null;
               if (hit?.id !== selectedHotspot?.id) {
                 highlightActiveHotspot(hit);
               }
@@ -859,7 +910,9 @@ export const mountReader: MountFn = (root, ctx) => {
             e.stopPropagation();
             selectedHotspot = hs;
             subEnEl.textContent = hs.textEn;
-            subZhEl.textContent = hs.textZh || '（待补中文翻译）';
+            subZhEl.textContent = isUnverifiedFragment(hs)
+              ? '待核实片段（未复核，暂不生成或播放 AI 发音与译文）'
+              : (hs.textZh || '（待补中文翻译）');
             subMistakeBtn.textContent = '📕 加入错词本';
             renderHotspots();
             if (editMode) renderEditor();
@@ -870,8 +923,9 @@ export const mountReader: MountFn = (root, ctx) => {
       };
 
       onTap(playAllBtn, () => {
-        if (!hotspots.length) return;
-        player.playSequence(hotspots, ctx.settings.muted, (active) => {
+        const playable = hotspots.filter((hs) => !isUnverifiedFragment(hs));
+        if (!playable.length) return;
+        player.playSequence(playable, ctx.settings.muted, (active) => {
           selectedHotspot = active;
           if (active) {
             subEnEl.textContent = active.textEn;
@@ -1106,23 +1160,24 @@ export const mountReader: MountFn = (root, ctx) => {
           listWrap.appendChild(h('div', { class: 'rd-unit-aud-empty' }, '本页暂无点读文本热区，可点击上方“✏️ 家长标注”添加或播放整课原声。'));
         } else {
           for (const hs of cleanList) {
+            const unverifiedFrag = isUnverifiedFragment(hs);
             const isSel = selectedHotspot?.id === hs.id;
             const kind = classifyHotspotText(hs.textEn);
             const isSingleWord = hs.type === 'word' || kind === 'word';
             const normEn = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
-            const dictEntry = isSingleWord ? JIJIAO_2022_IPA_MAP[normEn.replace(/[.!?]+$/, '')] : undefined;
-            const dictZh = isSingleWord ? (dictEntry?.zh || lookupWordLocal(hs.textEn).zh) : '';
-            const revZh = !isSingleWord && kind === 'sentence' ? (sentenceZhCache?.reviewed?.[normEn] || '') : '';
-            const draftZh = !isSingleWord && kind === 'sentence' && !revZh ? (sentenceZhCache?.drafts?.[normEn] || '') : '';
-            const isAiDraft = !hs.textZh?.trim() && !revZh && Boolean(draftZh);
-            const resolvedZh = hs.textZh?.trim() || revZh || draftZh || (isSingleWord && dictZh !== '暂无释义' ? dictZh : '');
+            const dictEntry = !unverifiedFrag && isSingleWord ? JIJIAO_2022_IPA_MAP[normEn.replace(/[.!?]+$/, '')] : undefined;
+            const dictZh = !unverifiedFrag && isSingleWord ? (dictEntry?.zh || lookupWordLocal(hs.textEn).zh) : '';
+            const revZh = !unverifiedFrag && !isSingleWord && kind === 'sentence' ? (sentenceZhCache?.reviewed?.[normEn] || '') : '';
+            const draftZh = !unverifiedFrag && !isSingleWord && kind === 'sentence' && !revZh ? (sentenceZhCache?.drafts?.[normEn] || '') : '';
+            const isAiDraft = !unverifiedFrag && !hs.textZh?.trim() && !revZh && Boolean(draftZh);
+            const resolvedZh = unverifiedFrag ? '' : (hs.textZh?.trim() || revZh || draftZh || (isSingleWord && dictZh !== '暂无释义' ? dictZh : ''));
             const missingZh = !resolvedZh;
-            const missingLabel = kind === 'fragment'
-              ? '待校对片段（OCR未核校）'
+            const missingLabel = unverifiedFrag || kind === 'fragment'
+              ? '待核实（疑似拆字/残句，暂不播AI音/译）'
               : (isSingleWord ? '暂无词条释义' : '暂无整句译文（待校对）');
             const displayZh = missingZh ? missingLabel : (isAiDraft ? `AI草译：${resolvedZh}` : resolvedZh);
 
-            const keyWords = isSingleWord ? [] : extractKeyWordsForSentence(hs.textEn);
+            const keyWords = unverifiedFrag || isSingleWord ? [] : extractKeyWordsForSentence(hs.textEn);
             const wordChipsEl = keyWords.length
               ? h(
                   'div',
@@ -1148,7 +1203,13 @@ export const mountReader: MountFn = (root, ctx) => {
                 )
               : null;
 
-            const playBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:6px 12px;font-size:16px;flex-shrink:0;' }, '🔊');
+            const playBtn = h('button', {
+              class: `rd-btn ${unverifiedFrag ? '' : 'rd-btn-primary'}`,
+              type: 'button',
+              disabled: unverifiedFrag ? 'true' : undefined,
+              style: `padding:6px 12px;font-size:16px;flex-shrink:0;${unverifiedFrag ? 'opacity:0.45;cursor:not-allowed;' : ''}`,
+              title: unverifiedFrag ? '待核实片段暂不播放 AI 发音' : '点击朗读',
+            }, unverifiedFrag ? '⚠️' : '🔊');
             const row = h(
               'div',
               { class: `rd-sentence-item${isSel ? ' is-active' : ''}`, 'data-hs-id': hs.id },
