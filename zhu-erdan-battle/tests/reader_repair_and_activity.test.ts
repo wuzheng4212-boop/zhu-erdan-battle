@@ -33,14 +33,20 @@ describe('13-book PDF hotspot repair & activity audio scoping', () => {
     expect(verifiedCount).toBeGreaterThan(10);
   });
 
-  it('verifies reader.ts enforces activity boundary and blocks AI TTS/Zh for unverified fragments', () => {
+  it('verifies reader.ts enforces activity boundary, multi-track cue binding, original-audio-first playAll, and blocks AI TTS/Zh for all non-verified hotspots', () => {
     const readerSrc = fs.readFileSync(
       path.resolve(__dirname, '../src/ui/reader/reader.ts'),
       'utf8',
     );
     expect(readerSrc).toContain('resolvePageAudioActivityRange');
-    expect(readerSrc).toContain('isUnverifiedFragment');
+    expect(readerSrc).toContain('isUnverifiedRisk');
+    expect(readerSrc).toContain('return hs.reviewStatus !== \'verified\'');
+    expect(readerSrc).toContain('alignedByTrack');
+    expect(readerSrc).toContain('hsTrackCue');
+    expect(readerSrc).toContain('getAudioFileName');
     expect(readerSrc).toContain('待核实片段');
+    // playAllBtn 优先播放原声
+    expect(readerSrc).toMatch(/onTap\(playAllBtn,\s*\(\)\s*=>\s*\{\s*if\s*\(pageAudios\.length\s*>\s*0\)\s*\{\s*startLessonAudioSync/);
   });
 
   it('verifies readerDb.ts upgrades builtin hotspots by revision while keeping user manual annotations', () => {
