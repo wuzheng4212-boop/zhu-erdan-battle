@@ -1,10 +1,14 @@
 package com.zhuerdan.battle;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
@@ -15,6 +19,7 @@ public class MainActivity extends BridgeActivity {
 
     private static final String PREFS_NAME = "zhuerdan_native_guard";
     private static final String KEY_CLEANED_VC = "cleaned_version_code";
+    private static final String SMARTEDU_GS_URL = "https://basic.smartedu.cn/gs";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +41,31 @@ public class MainActivity extends BridgeActivity {
             WebView webView = this.bridge.getWebView();
             if (webView != null) {
                 webView.clearCache(false);
+                webView.addJavascriptInterface(new ExternalBrowserBridge(), "ZhuerdanExternalBrowser");
+            }
+        }
+    }
+
+    /**
+     * 仅允许将白名单公开教育网址移交系统浏览器，不在主 WebView 中加载外部登录域。
+     */
+    private final class ExternalBrowserBridge {
+        @JavascriptInterface
+        public boolean openUrl(String url) {
+            if (!SMARTEDU_GS_URL.equals(url)) {
+                return false;
+            }
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SMARTEDU_GS_URL));
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (intent.resolveActivity(getPackageManager()) == null) {
+                    return false;
+                }
+                startActivity(intent);
+                return true;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                return false;
             }
         }
     }

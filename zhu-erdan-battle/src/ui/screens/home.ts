@@ -4,6 +4,7 @@ import charHaoyuWave from '../../assets/chars/libtv/char_haoyu_wave.webp';
 import { speakWord } from '../../audio/speech';
 import { CHARACTERS } from '../../characters';
 import { getAppVersionBadgeText } from '../../core/appInfo';
+import { openSmartEduGs, SMARTEDU_GS_URL } from '../../core/externalLink';
 import { getMergedMistakes } from '../../core/mistakes';
 import { h, onTap } from '../common/dom';
 
@@ -44,6 +45,40 @@ export const mountHome: MountFn = (root, ctx) => {
   onTap(fsBtn, () => {
     ctx.audio.play('tap');
     ctx.toggleFullscreen();
+  });
+
+  const smartEduIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  smartEduIcon.setAttribute('viewBox', '0 0 24 24');
+  smartEduIcon.setAttribute('width', '20');
+  smartEduIcon.setAttribute('height', '20');
+  smartEduIcon.setAttribute('aria-hidden', 'true');
+  smartEduIcon.setAttribute('fill', 'none');
+  smartEduIcon.setAttribute('stroke', 'currentColor');
+  smartEduIcon.setAttribute('stroke-width', '2');
+  smartEduIcon.setAttribute('stroke-linecap', 'round');
+  smartEduIcon.setAttribute('stroke-linejoin', 'round');
+  smartEduIcon.innerHTML =
+    '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/>';
+
+  const smartEduBtn = h(
+    'button',
+    {
+      class: 'sc-smartedu-btn',
+      type: 'button',
+      title: `国家中小学智慧教育平台（甘肃频道）：${SMARTEDU_GS_URL}`,
+      'aria-label': `国家中小学智慧教育平台（甘肃频道），在系统浏览器打开 ${SMARTEDU_GS_URL}`,
+      'data-testid': 'smartedu-gs-btn',
+      'data-url': SMARTEDU_GS_URL,
+    },
+    smartEduIcon,
+    h('span', { class: 'sc-smartedu-label' }, '智慧教育 · 甘肃频道'),
+  );
+  onTap(smartEduBtn, () => {
+    ctx.audio.play('tap');
+    const res = openSmartEduGs();
+    if (!res.opened && res.message) {
+      window.alert(res.message);
+    }
   });
 
   const rushCard = h('button', { class: 'sc-mode-card sc-mode-rush', type: 'button' },
@@ -188,7 +223,10 @@ export const mountHome: MountFn = (root, ctx) => {
     h('div', { class: 'sc-home-version', 'data-testid': 'app-version-badge' }, getAppVersionBadgeText()),
   );
   root.appendChild(
-    h('div', { class: 'sc-home-tools' }, bgmBtn, muteBtn, fsBtn),
+    h('div', { class: 'sc-home-top-right' },
+      h('div', { class: 'sc-home-tools' }, bgmBtn, muteBtn, fsBtn),
+      smartEduBtn,
+    ),
   );
   root.appendChild(p1Box);
   root.appendChild(p2Box);

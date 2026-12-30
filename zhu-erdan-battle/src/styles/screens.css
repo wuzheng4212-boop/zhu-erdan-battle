@@ -28,15 +28,45 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
-.sc-home-tools {
+.sc-home-top-right {
   position: absolute;
   top: 28px;
   right: 36px;
   z-index: 8;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.sc-home-tools {
+  display: flex;
 }
 .sc-home-tools .icon-btn + .icon-btn {
   margin-left: 16px;
+}
+
+.sc-smartedu-btn {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.84);
+  color: #e0f2fe;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.sc-smartedu-btn:hover {
+  background: rgba(14, 116, 144, 0.9);
+}
+.sc-smartedu-btn:active {
+  transform: scale(0.96);
 }
 
 .sc-halo {

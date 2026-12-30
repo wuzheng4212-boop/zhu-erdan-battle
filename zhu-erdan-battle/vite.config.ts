@@ -6,7 +6,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || '1.0.9'),
+    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || '1.0.10'),
     __APP_EDITION__: JSON.stringify(process.env.VITE_APP_EDITION || '离线完整版'),
     __APP_CHANNEL__: JSON.stringify(process.env.VITE_APP_CHANNEL || 'test'),
   },
