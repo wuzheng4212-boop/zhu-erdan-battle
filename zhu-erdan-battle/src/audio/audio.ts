@@ -1554,6 +1554,19 @@ export function createAudio(): IAudio {
         syncMediaVolumes();
       }, Math.max(300, ms));
     },
+    unduckForSpeech: function () {
+      if (duckTimer) {
+        window.clearTimeout(duckTimer);
+        duckTimer = 0;
+      }
+      if (ducked) {
+        ducked = false;
+        syncMediaVolumes();
+      }
+    },
+    isMuted: function () {
+      return muted;
+    },
     setMuted: function (next: boolean) {
       muted = !!next;
       try {

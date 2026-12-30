@@ -285,9 +285,26 @@ export class ReaderAudioPlayer {
   private currentUrl: string | null = null;
   private playToken = 0;
   private pendingResolve: (() => void) | null = null;
+  private syncTimer = 0;
+
+  private duckBgm(ms = 60000): void {
+    try {
+      (window as any).__zhuerdanAudio?.duckForSpeech?.(ms);
+    } catch {}
+  }
+
+  private unduckBgm(): void {
+    try {
+      (window as any).__zhuerdanAudio?.unduckForSpeech?.();
+    } catch {}
+  }
 
   stop(): void {
     this.playToken += 1;
+    if (this.syncTimer) {
+      window.clearInterval(this.syncTimer);
+      this.syncTimer = 0;
+    }
     if (this.audioEl) {
       this.audioEl.ontimeupdate = null;
       this.audioEl.onended = null;
@@ -301,11 +318,100 @@ export class ReaderAudioPlayer {
       this.currentUrl = null;
     }
     stopSpeech();
+    this.unduckBgm();
     if (this.pendingResolve) {
       const res = this.pendingResolve;
       this.pendingResolve = null;
       res();
     }
+  }
+
+  isPaused(): boolean {
+    return this.audioEl ? this.audioEl.paused : true;
+  }
+
+  togglePause(): boolean {
+    if (!this.audioEl) return true;
+    if (this.audioEl.paused) {
+      this.duckBgm(60000);
+      void this.audioEl.play().catch(() => {});
+      return false;
+    }
+    this.audioEl.pause();
+    this.unduckBgm();
+    return true;
+  }
+
+  seekTo(ms: number): void {
+    if (!this.audioEl) return;
+    const dur = Number.isFinite(this.audioEl.duration) ? this.audioEl.duration : 0;
+    const targetSec = Math.max(0, dur > 0 ? Math.min(dur, ms / 1000) : ms / 1000);
+    this.audioEl.currentTime = targetSec;
+  }
+
+  async playLessonWithSync(
+    urlArg: string | undefined,
+    assetId: string | undefined,
+    muted: boolean,
+    onTick: (currentMs: number, durationMs: number) => void,
+    onEnded?: () => void,
+  ): Promise<void> {
+    this.stop();
+    const token = this.playToken;
+    if (muted) {
+      onEnded?.();
+      return;
+    }
+    let url = urlArg || null;
+    if (!url && assetId) {
+      const asset = await getAsset(assetId);
+      if (token !== this.playToken) return;
+      if (asset) {
+        url = URL.createObjectURL(asset.blob);
+        this.currentUrl = url;
+      }
+    }
+    if (!url || token !== this.playToken) {
+      onEnded?.();
+      return;
+    }
+
+    const audio = new Audio(url);
+    this.audioEl = audio;
+    this.duckBgm(60000);
+
+    const emitTick = () => {
+      if (token !== this.playToken) return;
+      const curMs = Math.round((audio.currentTime || 0) * 1000);
+      const durMs = Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : 0;
+      onTick(curMs, durMs);
+    };
+
+    this.syncTimer = window.setInterval(emitTick, 110);
+
+    await new Promise<void>((resolve) => {
+      this.pendingResolve = resolve;
+      const finish = () => {
+        if (this.syncTimer) {
+          window.clearInterval(this.syncTimer);
+          this.syncTimer = 0;
+        }
+        if (this.pendingResolve === resolve) this.pendingResolve = null;
+        if (token === this.playToken) {
+          this.unduckBgm();
+          onEnded?.();
+        }
+        resolve();
+      };
+      audio.onloadedmetadata = () => {
+        if (token !== this.playToken) return finish();
+        emitTick();
+        audio.play().catch(() => finish());
+      };
+      audio.ontimeupdate = emitTick;
+      audio.onended = finish;
+      audio.onerror = finish;
+    });
   }
 
   private async playSingle(hs: ReaderHotspot, muted: boolean, token: number): Promise<void> {
@@ -324,6 +430,7 @@ export class ReaderAudioPlayer {
       if (url) {
         const audio = new Audio(url);
         this.audioEl = audio;
+        this.duckBgm(15000);
         const startSec = hs.startMs ? hs.startMs / 1000 : 0;
         const endSec = hs.endMs && hs.endMs > (hs.startMs || 0) ? hs.endMs / 1000 : 0;
 
@@ -331,6 +438,7 @@ export class ReaderAudioPlayer {
           this.pendingResolve = resolve;
           const finish = () => {
             if (this.pendingResolve === resolve) this.pendingResolve = null;
+            if (token === this.playToken) this.unduckBgm();
             resolve();
           };
           audio.onloadedmetadata = () => {

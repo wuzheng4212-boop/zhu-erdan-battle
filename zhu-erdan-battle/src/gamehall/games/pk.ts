@@ -153,7 +153,7 @@ export function mountPkGame(root: HTMLElement, rt: GameRuntime): () => void {
               </div>
               <div class="hp-bar"><div class="hp-fill" style="width:${p1Hp}%"></div></div>
               <div style="text-align:center;padding:12px 0">
-                <div style="font-size:30px;font-weight:800;color:#1d4ed8">${escapeHtml(q1.target.word)}</div>
+                <button class="pk-word-speak" data-speak-p="1" type="button" style="background:none;border:none;cursor:pointer;font-size:30px;font-weight:800;color:#1d4ed8">${escapeHtml(q1.target.word)} 🔊</button>
                 <div style="font-size:13px;color:#64748b">${escapeHtml(q1.target.phonetic || '')}</div>
               </div>
               <div class="pk-options">
@@ -172,7 +172,7 @@ export function mountPkGame(root: HTMLElement, rt: GameRuntime): () => void {
               </div>
               <div class="hp-bar"><div class="hp-fill" style="width:${p2Hp}%"></div></div>
               <div style="text-align:center;padding:12px 0">
-                <div style="font-size:30px;font-weight:800;color:#7c3aed">${escapeHtml(q2.target.word)}</div>
+                <button class="pk-word-speak" data-speak-p="2" type="button" style="background:none;border:none;cursor:pointer;font-size:30px;font-weight:800;color:#7c3aed">${escapeHtml(q2.target.word)} 🔊</button>
                 <div style="font-size:13px;color:#64748b">${mode === 'ai' ? 'AI 正在思考作答中...' : escapeHtml(q2.target.phonetic || '')}</div>
               </div>
               <div class="pk-options">
@@ -200,6 +200,12 @@ export function mountPkGame(root: HTMLElement, rt: GameRuntime): () => void {
     root.querySelector('#mode-pvp')?.addEventListener('click', () => {
       rt.sfx.click();
       resetMatch('pvp');
+    });
+    root.querySelectorAll<HTMLButtonElement>('.pk-word-speak').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = Number(btn.dataset.speakP) as 1 | 2;
+        rt.speak(p === 1 ? q1.target.word : q2.target.word);
+      });
     });
     root.querySelectorAll<HTMLButtonElement>('.opt-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

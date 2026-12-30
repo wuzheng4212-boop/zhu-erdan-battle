@@ -134,6 +134,7 @@ export function mountSpaceGame(root: HTMLElement, rt: GameRuntime): () => void {
       if (idx + 1 < queue.length) {
         idx += 1;
         strokeLength = 0;
+        rt.speak(queue[idx].word);
         render();
       } else {
         rt.finish({

@@ -42,6 +42,10 @@ export interface IAudio {
   stopAmbience(): void;
   /** 教学朗读/听音期间自动压低或静音背景音。 */
   duckForSpeech(ms?: number): void;
+  /** 朗读结束或切屏时立即恢复背景音。 */
+  unduckForSpeech?: () => void;
+  /** 查询当前是否全局静音。 */
+  isMuted?: () => boolean;
   /** 静音：同时影响音效和音乐。 */
   setMuted(muted: boolean): void;
   setBgmEnabled(enabled: boolean): void;

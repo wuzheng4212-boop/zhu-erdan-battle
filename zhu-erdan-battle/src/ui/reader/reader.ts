@@ -35,6 +35,58 @@ import { JIJIAO_2022_IPA_MAP } from '../../data/jijiao2022IpaMap';
 import { lookupWordLocal } from '../../data/wordDict';
 import { h, onTap } from '../common/dom';
 
+interface BookCueEntry {
+  order: number;
+  textEn: string;
+  startMs: number;
+  endMs: number;
+  score?: number;
+}
+interface BookCuesData {
+  bookId: string;
+  pages: Record<string, { audioFile: string; cues: BookCueEntry[] }>;
+}
+
+let cuesIndexPromise: Promise<Record<string, unknown> | null> | null = null;
+function getCuesIndex(): Promise<Record<string, unknown> | null> {
+  if (cuesIndexPromise) return cuesIndexPromise;
+  cuesIndexPromise = fetch('./books/cues/index.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => (d && typeof d.books === 'object' ? (d.books as Record<string, unknown>) : null))
+    .catch(() => null);
+  return cuesIndexPromise;
+}
+
+const bookCuesCache = new Map<string, BookCuesData | null>();
+async function loadBookCues(bookId: string): Promise<BookCuesData | null> {
+  if (bookCuesCache.has(bookId)) return bookCuesCache.get(bookId) || null;
+  try {
+    const idx = await getCuesIndex();
+    if (!idx || !idx[bookId]) {
+      bookCuesCache.set(bookId, null);
+      return null;
+    }
+    const res = await fetch(`./books/cues/${encodeURIComponent(bookId)}.json`);
+    if (!res.ok) {
+      bookCuesCache.set(bookId, null);
+      return null;
+    }
+    const data = (await res.json()) as BookCuesData;
+    bookCuesCache.set(bookId, data);
+    return data;
+  } catch {
+    bookCuesCache.set(bookId, null);
+    return null;
+  }
+}
+
+function formatMs(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 const KEY_READER_SHOW_ZH = 'zhu-erdan-reader-show-zh-v1';
 function loadShowZh(): boolean {
   try {
@@ -435,7 +487,9 @@ export const mountReader: MountFn = (root, ctx) => {
     let flipDir: 'next' | 'prev' | null = null;
     let showUnitAudioDrawer = false;
     let pendingAutoAudio: { file: string; title: string } | null = null;
+    let autoPlayLessonOnEnter = true;
     const bookBaseDir = pageUrlBase(pages[0]);
+    const bookCues = await loadBookCues(book.id);
 
     function pageUrlBase(p?: ReaderPage): string {
       if (p?.imageUrl) {
@@ -452,6 +506,22 @@ export const mountReader: MountFn = (root, ctx) => {
       const page: ReaderPage = pages[pageIndex];
       await saveProgress({ bookId: book.id, lastPageId: page.id, updatedAt: Date.now() });
       hotspots = await getHotspotsByPage(page.id);
+      const pageCueData = bookCues?.pages?.[String(page.position)];
+      if (pageCueData?.cues?.length) {
+        const cuesByOrder = new Map<number, BookCueEntry>();
+        for (const c of pageCueData.cues) cuesByOrder.set(c.order, c);
+        for (const hs of hotspots) {
+          if (typeof hs.startMs === 'number' && typeof hs.endMs === 'number') continue;
+          const matched = cuesByOrder.get(hs.order);
+          if (matched && matched.endMs > matched.startMs) {
+            hs.startMs = matched.startMs;
+            hs.endMs = matched.endMs;
+          }
+        }
+      }
+      const alignedHotspots = hotspots.filter(
+        (hs) => typeof hs.startMs === 'number' && typeof hs.endMs === 'number' && hs.endMs > hs.startMs,
+      );
       if (selectedHotspot && !hotspots.some((x) => x.id === selectedHotspot?.id)) {
         selectedHotspot = null;
       }
@@ -460,6 +530,7 @@ export const mountReader: MountFn = (root, ctx) => {
       const backShelfBtn = h('button', { class: 'rd-btn', type: 'button' }, '← 书架');
       onTap(backShelfBtn, () => {
         ctx.audio.play('tap');
+        player.stop();
         renderShelf();
       });
 
@@ -469,29 +540,96 @@ export const mountReader: MountFn = (root, ctx) => {
         : (page.lessonAudioUrl || page.lessonAudioAssetId)
           ? [{ title: '本课原声', url: page.lessonAudioUrl || '', assetId: page.lessonAudioAssetId }]
           : [];
-      let audioPickerEl: HTMLElement | null = null;
-      if (pageAudios.length === 1) {
-        const only = pageAudios[0];
-        const btn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🎵 播放本课原声');
-        onTap(btn, () => {
-          subEnEl.textContent = only.title || page.label;
-          subZhEl.textContent = '正在播放本页配套原声录音';
-          player.playHotspot(
+
+      let seekSliderEl: HTMLInputElement | null = null;
+      let syncTimeEl: HTMLElement | null = null;
+      let syncPauseBtn: HTMLButtonElement | null = null;
+
+      const highlightActiveHotspot = (activeHs: ReaderHotspot | null) => {
+        selectedHotspot = activeHs;
+        hotspotLayer.querySelectorAll<HTMLElement>('.rd-hotspot').forEach((el) => {
+          el.classList.toggle('is-active', Boolean(activeHs && el.dataset.hsId === activeHs.id));
+        });
+        if (bilingualPanelEl) {
+          let activeRow: HTMLElement | null = null;
+          bilingualPanelEl.querySelectorAll<HTMLElement>('.rd-sentence-item').forEach((el) => {
+            const match = Boolean(activeHs && el.dataset.hsId === activeHs.id);
+            el.classList.toggle('is-active', match);
+            if (match) activeRow = el;
+          });
+          if (activeRow) {
+            (activeRow as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+        if (activeHs) {
+          subEnEl.textContent = activeHs.textEn;
+          const normEn = activeHs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
+          const revZh = sentenceZhCache?.reviewed?.[normEn] || '';
+          const draftZh = sentenceZhCache?.drafts?.[normEn] || '';
+          subZhEl.textContent = activeHs.textZh?.trim() || revZh || (draftZh ? `AI草译：${draftZh}` : '正在播放同步句');
+        }
+      };
+
+      const playSingleHotspotPreferLesson = (hs: ReaderHotspot) => {
+        const hasAlignedSlice =
+          typeof hs.startMs === 'number' &&
+          typeof hs.endMs === 'number' &&
+          hs.endMs > hs.startMs;
+        if (!hs.audioUrl && !hs.audioAssetId && hasAlignedSlice && pageAudios.length > 0) {
+          const only = pageAudios[0];
+          void player.playHotspot(
             {
-              id: 'lesson-audio-0',
-              pageId: page.id,
-              x: 0, y: 0, w: 0, h: 0,
-              type: 'sentence',
-              textEn: only.title || page.label,
-              textZh: '本课原声课文录音',
-              order: 0,
-              reviewStatus: 'verified',
+              ...hs,
               audioUrl: only.url || undefined,
               audioAssetId: only.assetId || (only.url ? undefined : `${book.id}-aud-${only.title}`),
             },
             ctx.settings.muted,
           );
-        });
+          return;
+        }
+        void player.playHotspot(hs, ctx.settings.muted);
+      };
+
+      let lessonDurationMs = 0;
+      const startLessonAudioSync = (au: { title: string; url: string; assetId?: string }, idx = 0) => {
+        subEnEl.textContent = au.title || page.label;
+        subZhEl.textContent = alignedHotspots.length > 0
+          ? `正在播放本课原声（句级同步 · 已对齐 ${alignedHotspots.length} 句）`
+          : '正在播放本课原声（课级联动 · 未句级对齐）';
+        if (syncPauseBtn) syncPauseBtn.textContent = '⏸ 暂停';
+        void player.playLessonWithSync(
+          au.url || undefined,
+          au.assetId || (au.url ? undefined : `${book.id}-aud-${au.title}`),
+          ctx.settings.muted,
+          (curMs, durMs) => {
+            if (durMs > 0) lessonDurationMs = durMs;
+            if (seekSliderEl && lessonDurationMs > 0) {
+              seekSliderEl.value = String(Math.min(1000, Math.round((curMs / lessonDurationMs) * 1000)));
+            }
+            if (syncTimeEl) {
+              syncTimeEl.textContent = `${formatMs(curMs)} / ${formatMs(lessonDurationMs)}`;
+            }
+            if (alignedHotspots.length > 0) {
+              const hit = alignedHotspots.find((hs) => curMs >= (hs.startMs || 0) && curMs <= (hs.endMs || 0)) || null;
+              if (hit?.id !== selectedHotspot?.id) {
+                highlightActiveHotspot(hit);
+              }
+            }
+          },
+          () => {
+            if (seekSliderEl) seekSliderEl.value = '0';
+            if (syncTimeEl) syncTimeEl.textContent = `00:00 / ${formatMs(lessonDurationMs)}`;
+            if (syncPauseBtn) syncPauseBtn.textContent = '▶ 播放';
+            highlightActiveHotspot(null);
+          },
+        );
+      };
+
+      let audioPickerEl: HTMLElement | null = null;
+      if (pageAudios.length === 1) {
+        const only = pageAudios[0];
+        const btn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button' }, '🎵 播放本课原声');
+        onTap(btn, () => startLessonAudioSync(only, 0));
         audioPickerEl = btn;
       } else if (pageAudios.length > 1) {
         const wrap = h('div', { class: 'rd-audio-group' });
@@ -502,25 +640,7 @@ export const mountReader: MountFn = (root, ctx) => {
             { class: 'rd-btn rd-btn-primary', type: 'button', title: au.title },
             `🎵 原声${idx + 1}${shortTitle ? '·' + shortTitle : ''}`,
           );
-          onTap(btn, () => {
-            subEnEl.textContent = au.title || page.label;
-            subZhEl.textContent = `正在播放本页第 ${idx + 1} 段配套原声`;
-            player.playHotspot(
-              {
-                id: `lesson-audio-${idx}`,
-                pageId: page.id,
-                x: 0, y: 0, w: 0, h: 0,
-                type: 'sentence',
-                textEn: au.title || page.label,
-                textZh: '本课原声课文录音',
-                order: 0,
-                reviewStatus: 'verified',
-                audioUrl: au.url || undefined,
-                audioAssetId: au.assetId || (au.url ? undefined : `${book.id}-aud-${au.title}`),
-              },
-              ctx.settings.muted,
-            );
-          });
+          onTap(btn, () => startLessonAudioSync(au, idx));
           wrap.appendChild(btn);
         });
         audioPickerEl = wrap;
@@ -528,7 +648,7 @@ export const mountReader: MountFn = (root, ctx) => {
         const noAudioBadge = h(
           'span',
           { class: 'rd-btn', style: 'opacity:0.65;cursor:default;', title: '当前页未配置配套原声，可点击单元音频或使用系统朗读' },
-          '🔇 本页暂无配套音频',
+          '🔇 无原声（离线句TTS）',
         );
         audioPickerEl = noAudioBadge;
       }
@@ -572,7 +692,11 @@ export const mountReader: MountFn = (root, ctx) => {
         if (editMode) showUnitAudioDrawer = false;
         renderPageView();
       });
-      onTap(stopBtn, () => player.stop());
+      onTap(stopBtn, () => {
+        autoPlayLessonOnEnter = false;
+        player.stop();
+        highlightActiveHotspot(null);
+      });
 
       const bgmBtn = h(
         'button',
@@ -712,7 +836,7 @@ export const mountReader: MountFn = (root, ctx) => {
       );
 
       onTap(subSpeakBtn, () => {
-        if (selectedHotspot) player.playHotspot(selectedHotspot, ctx.settings.muted);
+        if (selectedHotspot) playSingleHotspotPreferLesson(selectedHotspot);
       });
       onTap(subMistakeBtn, () => {
         if (!selectedHotspot) return;
@@ -724,7 +848,7 @@ export const mountReader: MountFn = (root, ctx) => {
         hotspotLayer.innerHTML = '';
         for (const hs of hotspots) {
           const isActive = selectedHotspot?.id === hs.id;
-          const box = h('div', { class: `rd-hotspot${isActive ? ' is-active' : ''}` },
+          const box = h('div', { class: `rd-hotspot${isActive ? ' is-active' : ''}`, 'data-hs-id': hs.id },
             editMode ? h('div', { class: 'rd-hotspot-idx' }, String(hs.order)) : null,
           );
           box.style.left = `${hs.x * 100}%`;
@@ -739,7 +863,7 @@ export const mountReader: MountFn = (root, ctx) => {
             subMistakeBtn.textContent = '📕 加入错词本';
             renderHotspots();
             if (editMode) renderEditor();
-            else player.playHotspot(hs, ctx.settings.muted);
+            else playSingleHotspotPreferLesson(hs);
           });
           hotspotLayer.appendChild(box);
         }
@@ -927,22 +1051,13 @@ export const mountReader: MountFn = (root, ctx) => {
                   pageIndex = targetIdx;
                   renderPageView();
                 } else {
-                  subEnEl.textContent = au.title;
-                  subZhEl.textContent = '正在播放配套单元原声';
-                  player.playHotspot(
+                  startLessonAudioSync(
                     {
-                      id: `unit-aud-${au.file}`,
-                      pageId: page.id,
-                      x: 0, y: 0, w: 0, h: 0,
-                      type: 'sentence',
-                      textEn: au.title,
-                      textZh: '本课原声课文录音',
-                      order: 0,
-                      reviewStatus: 'verified',
-                      audioUrl: bookBaseDir ? `${bookBaseDir}/audio/${au.file}` : undefined,
-                      audioAssetId: bookBaseDir ? undefined : `${book.id}-aud-${au.file}`,
+                      title: au.title,
+                      url: bookBaseDir ? `${bookBaseDir}/audio/${au.file}` : '',
+                      assetId: bookBaseDir ? undefined : `${book.id}-aud-${au.file}`,
                     },
-                    ctx.settings.muted,
+                    0,
                   );
                 }
               });
@@ -972,6 +1087,9 @@ export const mountReader: MountFn = (root, ctx) => {
         const seenTexts = new Set<string>();
         const cleanList = sorted.filter((hs) => {
           if (isOcrNoise(hs.textEn)) return false;
+          // 已对齐句（有独立时间区间）保留重复出现条目，确保同句不同位置可各自高亮联动
+          const hasAligned = typeof hs.startMs === 'number' && typeof hs.endMs === 'number' && hs.endMs > hs.startMs;
+          if (hasAligned) return true;
           const k = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
           if (seenTexts.has(k)) return false;
           seenTexts.add(k);
@@ -1033,7 +1151,7 @@ export const mountReader: MountFn = (root, ctx) => {
             const playBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:6px 12px;font-size:16px;flex-shrink:0;' }, '🔊');
             const row = h(
               'div',
-              { class: `rd-sentence-item${isSel ? ' is-active' : ''}` },
+              { class: `rd-sentence-item${isSel ? ' is-active' : ''}`, 'data-hs-id': hs.id },
               h('div', { style: 'flex:1;min-width:0;' },
                 h('div', { class: 'rd-sentence-en' }, hs.textEn, isSingleWord && dictEntry?.ipa ? h('span', { class: 'rd-word-ipa', style: 'margin-left:8px;' }, dictEntry.ipa) : null),
                 ...(showZhTranslation
@@ -1049,7 +1167,7 @@ export const mountReader: MountFn = (root, ctx) => {
               subZhEl.textContent = showZhTranslation ? displayZh : '';
               renderHotspots();
               renderBilingualPanel();
-              player.playHotspot(hs, ctx.settings.muted);
+              playSingleHotspotPreferLesson(hs);
             };
             onTap(playBtn, (e) => {
               e.stopPropagation();
@@ -1067,11 +1185,52 @@ export const mountReader: MountFn = (root, ctx) => {
         renderBilingualPanel();
       }
 
+      let lessonSyncBarEl: HTMLElement | null = null;
+      if (pageAudios.length > 0 && !editMode) {
+        const badgeText = alignedHotspots.length > 0
+          ? `🎵 原声同步 · 已对齐 ${alignedHotspots.length} 句`
+          : '🎵 原声播放 · 课级联动（未句级对齐）';
+        const badgeEl = h(
+          'span',
+          { class: `rd-sync-badge${alignedHotspots.length === 0 ? ' is-coarse' : ''}` },
+          badgeText,
+        );
+        syncPauseBtn = h('button', { class: 'rd-btn rd-btn-primary', type: 'button', style: 'padding:4px 12px;font-size:15px;' }, '▶ 播放') as HTMLButtonElement;
+        onTap(syncPauseBtn, () => {
+          if (player.isPaused() && lessonDurationMs === 0) {
+            startLessonAudioSync(pageAudios[0], 0);
+            return;
+          }
+          const paused = player.togglePause();
+          if (syncPauseBtn) syncPauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+        });
+        seekSliderEl = h('input', {
+          class: 'rd-seek-slider',
+          type: 'range',
+          min: '0',
+          max: '1000',
+          value: '0',
+        }) as HTMLInputElement;
+        seekSliderEl.addEventListener('input', () => {
+          if (!seekSliderEl || lessonDurationMs <= 0) return;
+          const targetMs = Math.round((Number(seekSliderEl.value) / 1000) * lessonDurationMs);
+          player.seekTo(targetMs);
+          if (syncTimeEl) syncTimeEl.textContent = `${formatMs(targetMs)} / ${formatMs(lessonDurationMs)}`;
+          if (alignedHotspots.length > 0) {
+            const hit = alignedHotspots.find((hs) => targetMs >= (hs.startMs || 0) && targetMs <= (hs.endMs || 0)) || null;
+            highlightActiveHotspot(hit);
+          }
+        });
+        syncTimeEl = h('span', { class: 'rd-sync-time' }, '00:00 / 00:00');
+        lessonSyncBarEl = h('div', { class: 'rd-lesson-sync-bar' }, badgeEl, syncPauseBtn, seekSliderEl, syncTimeEl);
+      }
+
       const rightPanelEl = editMode ? editorEl : (showUnitAudioDrawer ? audioDrawerEl : bilingualPanelEl);
       const workspace = h('div', { class: 'rd-workspace' }, stageEl, rightPanelEl);
       root.appendChild(topbar);
       if (unitBar) root.appendChild(unitBar);
       root.appendChild(workspace);
+      if (lessonSyncBarEl) root.appendChild(lessonSyncBarEl);
       root.appendChild(subBar);
 
       try {
@@ -1087,22 +1246,16 @@ export const mountReader: MountFn = (root, ctx) => {
         if (pendingAutoAudio) {
           const playItem = pendingAutoAudio;
           pendingAutoAudio = null;
-          subEnEl.textContent = playItem.title;
-          subZhEl.textContent = '正在播放配套单元原声';
-          player.playHotspot(
+          startLessonAudioSync(
             {
-              id: `unit-aud-${playItem.file}`,
-              pageId: page.id,
-              x: 0, y: 0, w: 0, h: 0,
-              type: 'sentence',
-              textEn: playItem.title,
-              textZh: '本课原声课文录音',
-              order: 0,
-              reviewStatus: 'verified',
-              audioUrl: `${bookBaseDir}/audio/${playItem.file}`,
+              title: playItem.title,
+              url: `${bookBaseDir}/audio/${playItem.file}`,
             },
-            ctx.settings.muted,
+            0,
           );
+        } else if (autoPlayLessonOnEnter && pageAudios.length > 0 && !editMode && !ctx.settings.muted) {
+          autoPlayLessonOnEnter = false;
+          startLessonAudioSync(pageAudios[0], 0);
         }
       } catch (err) {
         subEnEl.textContent = '页面渲染失败';

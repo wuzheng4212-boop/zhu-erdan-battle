@@ -1,3 +1,5 @@
+import { speakWord } from '../../audio/speech';
+
 let ctx: AudioContext | null = null;
 
 function getCtx(): AudioContext | null {
@@ -28,7 +30,12 @@ function tone(freq: number, duration: number, type: OscillatorType = 'sine', gai
   osc.stop(now + duration + 0.02);
 }
 
-function globalAudio(): { play?: (n: string) => void; duckForSpeech?: (ms?: number) => void } | null {
+function globalAudio(): {
+  play?: (n: string) => void;
+  duckForSpeech?: (ms?: number) => void;
+  unduckForSpeech?: () => void;
+  isMuted?: () => boolean;
+} | null {
   try {
     return (window as any).__zhuerdanAudio || null;
   } catch {
@@ -112,15 +119,6 @@ export const sfx = {
 };
 
 export function speakEnglish(text: string, rate = 0.92): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    globalAudio()?.duckForSpeech?.(2400);
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'en-US';
-    utter.rate = rate;
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // ignore speech synthesis errors on older webviews
-  }
+  const muted = Boolean(globalAudio()?.isMuted?.());
+  speakWord(text, { rate, muted });
 }

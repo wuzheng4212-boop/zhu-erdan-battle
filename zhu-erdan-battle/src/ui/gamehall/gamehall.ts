@@ -1,6 +1,7 @@
 import type { MountFn } from '../../app';
 import { buildSentencesForWords, JIJIAO_2022_GRADES } from '../../data/jijiao2022Catalog';
 import { sfx, speakEnglish } from '../../gamehall/audio/sfx';
+import { stopSpeech } from '../../audio/speech';
 import { mountEbbinghausView } from '../../gamehall/ebbinghaus/view';
 import { mountBalloonGame } from '../../gamehall/games/balloon';
 import { mountDefenseGame } from '../../gamehall/games/defense';
@@ -78,6 +79,7 @@ export const mountGameHall: MountFn = (root, ctx, params?: { mode?: 'hall' | 'eb
   }
 
   function clearSub() {
+    stopSpeech();
     ctx.audio.stopAmbience();
     if (cleanupSub) {
       cleanupSub();

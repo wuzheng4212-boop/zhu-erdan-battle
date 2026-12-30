@@ -495,6 +495,46 @@
 .rd-sentence-item.is-active {
   border-color: #0ea5e9;
   background: #e0f2fe;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
+}
+
+.rd-lesson-sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 24px;
+  background: #1e293b;
+  color: #f8fafc;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.rd-sync-badge {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.22);
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.rd-sync-badge.is-coarse {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+}
+
+.rd-seek-slider {
+  flex: 1;
+  min-width: 140px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.rd-sync-time {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  white-space: nowrap;
 }
 
 .rd-sentence-en {

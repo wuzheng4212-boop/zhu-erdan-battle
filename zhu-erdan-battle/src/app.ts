@@ -3,6 +3,7 @@ import type { Settings } from './core/types';
 import type { IAudio } from './audio/types';
 import { loadSettings, saveSettings } from './core/storage';
 import { createAudio } from './audio/audio';
+import { stopSpeech } from './audio/speech';
 import { mountHome } from './ui/screens/home';
 import { mountSetup } from './ui/screens/setup';
 import { mountLists } from './ui/screens/lists';
@@ -110,6 +111,7 @@ export function startApp(host: HTMLElement): AppContext {
   const ctx: AppContext = {
     go(screen, params) {
       currentScreen = screen;
+      stopSpeech();
       audio.stopBgm();
       audio.stopAmbience();
       try {
