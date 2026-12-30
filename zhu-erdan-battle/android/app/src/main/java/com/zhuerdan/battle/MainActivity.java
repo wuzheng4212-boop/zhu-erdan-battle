@@ -1,14 +1,98 @@
 package com.zhuerdan.battle;
 
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.CapConfig;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
 
+    private static final String PREFS_NAME = "zhuerdan_native_guard";
+    private static final String KEY_CLEANED_VC = "cleaned_version_code";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        long versionCode = resolveVersionCode();
+        isolateLegacyShellCachesBeforeLoad(versionCode);
+
+        // 版本化原生入口：保持同源 https://localhost 以完整保留 IndexedDB / localStorage，
+        // 同时通过版本参数彻底绕过任何残留旧 Service Worker 对 ./ 或 ./index.html 的缓存命中。
+        this.config = new CapConfig.Builder(this)
+            .setAllowMixedContent(false)
+            .setStartPath("index.html?appv=" + versionCode)
+            .create();
+
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        if (this.bridge != null) {
+            WebView webView = this.bridge.getWebView();
+            if (webView != null) {
+                webView.clearCache(false);
+            }
+        }
+    }
+
+    private long resolveVersionCode() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return info.getLongVersionCode();
+            }
+            return info.versionCode;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 1L;
+        }
+    }
+
+    /**
+     * 在 WebView 初始化及导航前，仅清理 Service Worker 与应用壳 HTTP/Code 缓存目录，
+     * 严格保留 IndexedDB（已导入教材与进度）、Local Storage（设置与学习记录）及数据库。
+     */
+    private void isolateLegacyShellCachesBeforeLoad(long versionCode) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        long lastCleaned = prefs.getLong(KEY_CLEANED_VC, -1L);
+        if (lastCleaned >= versionCode) {
+            return;
+        }
+
+        File dataDir = new File(getApplicationInfo().dataDir);
+        File[] shellOnlyDirs = new File[] {
+            new File(dataDir, "app_webview/Default/Service Worker"),
+            new File(dataDir, "app_webview/Service Worker"),
+            new File(dataDir, "app_webview/Default/Cache"),
+            new File(dataDir, "app_webview/Default/Code Cache"),
+            new File(dataDir, "app_webview/Cache"),
+            new File(dataDir, "app_webview/Code Cache"),
+            new File(getCacheDir(), "WebView"),
+        };
+
+        for (File dir : shellOnlyDirs) {
+            deleteRecursively(dir);
+        }
+
+        prefs.edit().putLong(KEY_CLEANED_VC, versionCode).apply();
+    }
+
+    private static void deleteRecursively(File target) {
+        if (target == null || !target.exists()) {
+            return;
+        }
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        // 尽力删除；忽略个别锁文件失败
+        target.delete();
     }
 }

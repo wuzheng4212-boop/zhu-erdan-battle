@@ -3,6 +3,7 @@ import charYixuanWave from '../../assets/chars/libtv/char_yixuan_wave.webp';
 import charHaoyuWave from '../../assets/chars/libtv/char_haoyu_wave.webp';
 import { speakWord } from '../../audio/speech';
 import { CHARACTERS } from '../../characters';
+import { getAppVersionBadgeText } from '../../core/appInfo';
 import { getMergedMistakes } from '../../core/mistakes';
 import { h, onTap } from '../common/dom';
 
@@ -183,6 +184,9 @@ export const mountHome: MountFn = (root, ctx) => {
     }, 2200);
   });
 
+  root.appendChild(
+    h('div', { class: 'sc-home-version', 'data-testid': 'app-version-badge' }, getAppVersionBadgeText()),
+  );
   root.appendChild(
     h('div', { class: 'sc-home-tools' }, bgmBtn, muteBtn, fsBtn),
   );

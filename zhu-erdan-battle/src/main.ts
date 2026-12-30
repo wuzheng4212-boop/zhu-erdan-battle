@@ -22,10 +22,47 @@ import './styles/reader.css';
 import './styles/gamehall.css';
 import { startApp } from './app';
 
+function isCapacitorNative(): boolean {
+  const cap = (window as any).Capacitor;
+  if (cap) {
+    if (typeof cap.isNativePlatform === 'function') {
+      return Boolean(cap.isNativePlatform());
+    }
+    if (typeof cap.getPlatform === 'function') {
+      return cap.getPlatform() !== 'web';
+    }
+    if (typeof cap.platform === 'string') {
+      return cap.platform !== 'web';
+    }
+  }
+  return window.location.protocol === 'capacitor:' || /appv=\d+/.test(window.location.search);
+}
+
+async function cleanupLegacyServiceWorkersAndShellCache(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+    }
+  } catch {
+    // 忽略 SW 注销异常
+  }
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+    }
+  } catch {
+    // 忽略 CacheStorage 清理异常（绝不触碰 IndexedDB / localStorage）
+  }
+}
+
 startApp(document.getElementById('app')!);
 
-if ('serviceWorker' in navigator) {
+if (isCapacitorNative()) {
+  void cleanupLegacyServiceWorkersAndShellCache();
+} else if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   });
 }

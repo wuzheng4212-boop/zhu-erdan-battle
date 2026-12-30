@@ -5,6 +5,11 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 // 双击本地文件即可离线运行，也可以直接放到任意静态网站上。
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || '1.0.7'),
+    __APP_EDITION__: JSON.stringify(process.env.VITE_APP_EDITION || '离线完整版'),
+    __APP_CHANNEL__: JSON.stringify(process.env.VITE_APP_CHANNEL || 'test'),
+  },
   plugins: [viteSingleFile()],
   build: {
     target: 'es2017',
