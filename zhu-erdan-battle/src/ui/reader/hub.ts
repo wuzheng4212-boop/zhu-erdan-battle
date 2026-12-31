@@ -106,7 +106,7 @@ export const mountReaderHub: MountFn = (root, ctx) => {
 
     // 当前教材卡
     const coverImg = document.createElement('img');
-    coverImg.className = 'rd-book-cover';
+    coverImg.className = 'rd-hub-cover';
     const isImported = Boolean(curBook && curBook.revision !== '待导入课件媒体');
     coverImg.src = makeOriginalBookCoverDataUrl({
       title: curBook?.title || '暂无教材',

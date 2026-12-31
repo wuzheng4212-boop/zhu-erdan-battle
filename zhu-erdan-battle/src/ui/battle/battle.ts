@@ -61,10 +61,9 @@ function healthHud(player: PlayerId, char: CharacterDef, params: BattleParams) {
 }
 
 function makeActor(player: PlayerId, char: CharacterDef) {
-  const cropCls = char.id === 'volt' || char.id === 'titan' ? ` bt-char-crop-${char.id}` : '';
-  const idle = h('img', { class: `bt-character-image bt-idle-image${cropCls}`, src: char.idle, alt: '' });
-  const attack = h('img', { class: `bt-character-image bt-attack-image${cropCls}`, src: char.attack, alt: '' });
-  const actor = h('div', { class: `bt-actor bt-${player}` }, h('div', { class: `bt-actor-inner${cropCls ? ' bt-actor-crop' : ''}` }, h('div', { class: 'bt-actor-aura' }), idle, attack));
+  const idle = h('img', { class: 'bt-character-image bt-idle-image', src: char.idle, alt: '' });
+  const attack = h('img', { class: 'bt-character-image bt-attack-image', src: char.attack, alt: '' });
+  const actor = h('div', { class: `bt-actor bt-${player}` }, h('div', { class: 'bt-actor-inner' }, h('div', { class: 'bt-actor-aura' }), idle, attack));
   return { actor, idle, attack };
 }
 

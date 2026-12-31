@@ -271,26 +271,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bt-actor-crop {
-  overflow: hidden;
-}
-.bt-character-image.bt-char-crop-volt {
-  height: 118%;
-  width: auto;
-  max-width: none;
-  left: -14%;
-  top: -2%;
-  bottom: auto;
-  object-fit: initial;
-  clip-path: inset(4% 66% 8% 14.5%);
-}
-.bt-character-image.bt-char-crop-titan {
-  height: 122%;
-  width: auto;
-  max-width: none;
-  left: 30%;
-  top: -8%;
-  bottom: auto;
-  object-fit: initial;
-  clip-path: inset(9% 68% 7% 0%);
-}

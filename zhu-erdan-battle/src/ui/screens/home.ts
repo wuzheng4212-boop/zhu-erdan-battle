@@ -153,18 +153,16 @@ export const mountHome: MountFn = (root, ctx) => {
     ctx.go('lists');
   });
 
-  const p1Crop = p1.id === 'volt' || p1.id === 'titan' ? ' sc-char-crop-' + p1.id : '';
   const p1Img = h('img', {
-    class: 'sc-home-char-img' + p1Crop,
+    class: 'sc-home-char-img',
     src: p1.idle,
     alt: p1.nameZh,
     draggable: 'false',
   });
   p1Img.style.filter = 'drop-shadow(0 0 28px ' + p1.glow + ')';
 
-  const p2Crop = p2.id === 'volt' || p2.id === 'titan' ? ' sc-char-crop-' + p2.id : '';
   const p2Img = h('img', {
-    class: 'sc-home-char-img' + p2Crop,
+    class: 'sc-home-char-img',
     src: p2.idle,
     alt: p2.nameZh,
     draggable: 'false',

@@ -303,8 +303,7 @@ export const mountSetup: MountFn = (root, ctx, setupParams?: { target?: 'rush' |
     for (let i = 0; i < CHARACTER_IDS.length; i++) {
       (function (id: CharacterId) {
         const ch = CHARACTERS[id];
-        const cropCls = id === 'volt' || id === 'titan' ? ' sc-char-crop-' + id : '';
-        const img = h('img', { src: ch.idle, alt: ch.nameZh, draggable: 'false', class: cropCls.trim() });
+        const img = h('img', { src: ch.idle, alt: ch.nameZh, draggable: 'false' });
         const card = h('div', { class: 'sc-char-card' },
           h('div', { class: 'sc-char-bust' }, img),
           h('div', { class: 'sc-char-label' },

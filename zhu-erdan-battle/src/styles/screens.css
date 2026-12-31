@@ -1026,37 +1026,3 @@
   align-items: flex-end;
   justify-content: center;
 }
-.sc-char-bust img.sc-char-crop-volt,
-.sc-score-pose img.sc-char-crop-volt,
-.sc-home-char-viewport img.sc-char-crop-volt {
-  position: absolute;
-  height: 118%;
-  width: auto;
-  max-width: none;
-  left: -4%;
-  top: -2%;
-  object-fit: initial;
-  clip-path: inset(4% 66% 8% 14.5%);
-}
-.sc-char-bust img.sc-char-crop-titan,
-.sc-score-pose img.sc-char-crop-titan,
-.sc-home-char-viewport img.sc-char-crop-titan {
-  position: absolute;
-  height: 122%;
-  width: auto;
-  max-width: none;
-  left: 34%;
-  top: -8%;
-  object-fit: initial;
-  clip-path: inset(9% 68% 7% 0%);
-}
-.sc-char-bust img.sc-char-crop-volt {
-  height: 195%;
-  left: -26%;
-  top: -4%;
-}
-.sc-char-bust img.sc-char-crop-titan {
-  height: 205%;
-  left: 32%;
-  top: -16%;
-}

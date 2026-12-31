@@ -387,10 +387,11 @@ export class ReaderAudioPlayer {
       onTick(curMs, durMs);
     };
 
-    this.syncTimer = window.setInterval(emitTick, 110);
+    this.syncTimer = window.setInterval(emitTick, 80);
 
     await new Promise<void>((resolve) => {
       this.pendingResolve = resolve;
+      let started = false;
       const finish = () => {
         if (this.syncTimer) {
           window.clearInterval(this.syncTimer);
@@ -403,14 +404,26 @@ export class ReaderAudioPlayer {
         }
         resolve();
       };
-      audio.onloadedmetadata = () => {
-        if (token !== this.playToken) return finish();
+      const tryStart = () => {
+        if (started || token !== this.playToken) return;
+        started = true;
         emitTick();
-        audio.play().catch(() => finish());
+        audio.play().catch(() => {
+          // 保留 audioEl 与暂停态（待命状态），等待用户手势点“▶ 播放”即可直接继续
+          this.unduckBgm();
+          if (this.pendingResolve === resolve) this.pendingResolve = null;
+          resolve();
+        });
       };
+      audio.onloadedmetadata = tryStart;
+      audio.oncanplay = tryStart;
       audio.ontimeupdate = emitTick;
       audio.onended = finish;
       audio.onerror = finish;
+      audio.load();
+      if (audio.readyState >= 1) {
+        tryStart();
+      }
     });
   }
 

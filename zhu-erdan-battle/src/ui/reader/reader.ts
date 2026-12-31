@@ -599,11 +599,19 @@ export const mountReader: MountFn = (root, ctx) => {
       let syncTimeEl: HTMLElement | null = null;
       let syncPauseBtn: HTMLButtonElement | null = null;
 
-      const highlightActiveHotspot = (activeHs: ReaderHotspot | null) => {
+      const highlightActiveHotspot = (activeHs: ReaderHotspot | null, opts?: { scrollPanel?: boolean }) => {
         selectedHotspot = activeHs;
+        let activeBoxEl: HTMLElement | null = null;
         hotspotLayer.querySelectorAll<HTMLElement>('.rd-hotspot').forEach((el) => {
-          el.classList.toggle('is-active', Boolean(activeHs && el.dataset.hsId === activeHs.id));
+          const match = Boolean(activeHs && el.dataset.hsId === activeHs.id);
+          el.classList.toggle('is-active', match);
+          if (match) activeBoxEl = el;
         });
+        if (zoomed && activeBoxEl) {
+          (activeBoxEl as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        }
+        const isLandscape = window.matchMedia?.('(orientation: landscape)').matches ?? true;
+        const shouldScrollPanel = opts?.scrollPanel ?? isLandscape;
         if (bilingualPanelEl) {
           let activeRow: HTMLElement | null = null;
           bilingualPanelEl.querySelectorAll<HTMLElement>('.rd-sentence-item').forEach((el) => {
@@ -611,7 +619,7 @@ export const mountReader: MountFn = (root, ctx) => {
             el.classList.toggle('is-active', match);
             if (match) activeRow = el;
           });
-          if (activeRow) {
+          if (activeRow && shouldScrollPanel) {
             (activeRow as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         }
@@ -620,7 +628,9 @@ export const mountReader: MountFn = (root, ctx) => {
           const normEn = activeHs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
           const revZh = sentenceZhCache?.reviewed?.[normEn] || '';
           const draftZh = sentenceZhCache?.drafts?.[normEn] || '';
-          subZhEl.textContent = activeHs.textZh?.trim() || revZh || (draftZh ? `AI草译：${draftZh}` : '正在播放同步句');
+          subZhEl.textContent = isUnverifiedRisk(activeHs)
+            ? '待核实片段（未复核，暂不生成或播放 AI 发音与译文）'
+            : (activeHs.textZh?.trim() || revZh || (draftZh ? `AI草译：${draftZh}` : '正在播放同步句'));
         }
       };
 
@@ -677,7 +687,19 @@ export const mountReader: MountFn = (root, ctx) => {
               syncTimeEl.textContent = `${formatMs(curMs)} / ${formatMs(lessonDurationMs)}`;
             }
             if (scopedAligned.length > 0) {
-              const hit = scopedAligned.find((hs) => curMs >= (hs.startMs || 0) && curMs <= (hs.endMs || 0)) || null;
+              let hit = scopedAligned.find((hs) => curMs >= (hs.startMs || 0) && curMs <= (hs.endMs || 0)) || null;
+              if (!hit) {
+                // 句间极短停顿（<450ms）平滑衔接上一句高亮，避免闪烁丢失
+                for (let si = 0; si < scopedAligned.length - 1; si += 1) {
+                  const prev = scopedAligned[si];
+                  const next = scopedAligned[si + 1];
+                  const gap = (next.startMs || 0) - (prev.endMs || 0);
+                  if (gap > 0 && gap < 450 && curMs > (prev.endMs || 0) && curMs < (next.startMs || 0)) {
+                    hit = prev;
+                    break;
+                  }
+                }
+              }
               if (hit?.id !== selectedHotspot?.id) {
                 highlightActiveHotspot(hit);
               }
@@ -871,23 +893,31 @@ export const mountReader: MountFn = (root, ctx) => {
 
       const stageEl = h('div', { class: `rd-stage${zoomed ? ' is-zoomed' : ''}` }, prevArrow, leaf, nextArrow);
 
-      // 滑动翻页手势（仅非放大且非标注模式）
+      // 滑动翻页手势（仅非放大且非标注模式，且横向位移显著大于纵向位移，避免干扰竖屏下滑）
       let swipeStartX = 0;
+      let swipeStartY = 0;
       leaf.addEventListener('pointerdown', (e) => {
-        if (!editMode && !zoomed) swipeStartX = e.clientX;
+        if (!editMode && !zoomed) {
+          swipeStartX = e.clientX;
+          swipeStartY = e.clientY;
+        }
       });
       leaf.addEventListener('pointerup', (e) => {
         if (!editMode && !zoomed && swipeStartX) {
           const dx = e.clientX - swipeStartX;
+          const dy = e.clientY - swipeStartY;
           swipeStartX = 0;
-          if (dx < -70 && pageIndex < pages.length - 1) {
-            flipDir = 'next';
-            pageIndex += 1;
-            renderPageView();
-          } else if (dx > 70 && pageIndex > 0) {
-            flipDir = 'prev';
-            pageIndex -= 1;
-            renderPageView();
+          swipeStartY = 0;
+          if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            if (dx < 0 && pageIndex < pages.length - 1) {
+              flipDir = 'next';
+              pageIndex += 1;
+              renderPageView();
+            } else if (dx > 0 && pageIndex > 0) {
+              flipDir = 'prev';
+              pageIndex -= 1;
+              renderPageView();
+            }
           }
         }
       });
@@ -924,15 +954,19 @@ export const mountReader: MountFn = (root, ctx) => {
           box.style.height = `${hs.h * 100}%`;
           onTap(box, (e) => {
             e.stopPropagation();
-            selectedHotspot = hs;
-            subEnEl.textContent = hs.textEn;
-            subZhEl.textContent = isUnverifiedRisk(hs)
-              ? '待核实片段（未复核，暂不生成或播放 AI 发音与译文）'
-              : (hs.textZh || '（待补中文翻译）');
             subMistakeBtn.textContent = '📕 加入错词本';
-            renderHotspots();
-            if (editMode) renderEditor();
-            else playSingleHotspotPreferLesson(hs);
+            if (editMode) {
+              selectedHotspot = hs;
+              subEnEl.textContent = hs.textEn;
+              subZhEl.textContent = isUnverifiedRisk(hs)
+                ? '待核实片段（未复核，暂不生成或播放 AI 发音与译文）'
+                : (hs.textZh || '（待补中文翻译）');
+              renderHotspots();
+              renderEditor();
+            } else {
+              highlightActiveHotspot(hs);
+              playSingleHotspotPreferLesson(hs);
+            }
           });
           hotspotLayer.appendChild(box);
         }
@@ -949,15 +983,7 @@ export const mountReader: MountFn = (root, ctx) => {
           return;
         }
         player.playSequence(playable, ctx.settings.muted, (active) => {
-          selectedHotspot = active;
-          if (active) {
-            subEnEl.textContent = active.textEn;
-            const normEn = active.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
-            const revZh = sentenceZhCache?.reviewed?.[normEn] || '';
-            const draftZh = sentenceZhCache?.drafts?.[normEn] || '';
-            subZhEl.textContent = active.textZh?.trim() || revZh || (draftZh ? `AI草译：${draftZh}` : '（待补中文翻译）');
-          }
-          renderHotspots();
+          highlightActiveHotspot(active);
         });
       });
 
@@ -1164,17 +1190,8 @@ export const mountReader: MountFn = (root, ctx) => {
           renderBilingualPanel();
         });
         const sorted = hotspots.slice().sort((a, b) => a.order - b.order);
-        const seenTexts = new Set<string>();
-        const cleanList = sorted.filter((hs) => {
-          if (isOcrNoise(hs.textEn)) return false;
-          // 已对齐句（有独立时间区间）保留重复出现条目，确保同句不同位置可各自高亮联动
-          const hasAligned = typeof hs.startMs === 'number' && typeof hs.endMs === 'number' && hs.endMs > hs.startMs;
-          if (hasAligned) return true;
-          const k = hs.textEn.replace(/\s+/g, ' ').trim().toLowerCase();
-          if (seenTexts.has(k)) return false;
-          seenTexts.add(k);
-          return true;
-        });
+        // 保留本页所有非页码噪声热区，使同页重复出现台词各自拥有唯一对应的联动高亮行
+        const cleanList = sorted.filter((hs) => !isOcrNoise(hs.textEn));
         bilingualPanelEl.appendChild(
           h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;' },
             h('strong', { style: 'font-size:21px;color:#0f172a;' }, `📝 本页中英文 (${cleanList.length})`),
@@ -1249,11 +1266,7 @@ export const mountReader: MountFn = (root, ctx) => {
               playBtn,
             );
             const triggerPlay = () => {
-              selectedHotspot = hs;
-              subEnEl.textContent = hs.textEn;
-              subZhEl.textContent = showZhTranslation ? displayZh : '';
-              renderHotspots();
-              renderBilingualPanel();
+              highlightActiveHotspot(hs, { scrollPanel: false });
               playSingleHotspotPreferLesson(hs);
             };
             onTap(playBtn, (e) => {

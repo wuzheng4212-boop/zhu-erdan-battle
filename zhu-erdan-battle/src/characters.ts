@@ -4,8 +4,8 @@ import animYixuanIdle from './assets/chars/libtv/anim_yixuan_idle.webp';
 import animYixuanCorrect from './assets/chars/libtv/anim_yixuan_correct.webp';
 import animHaoyuIdle from './assets/chars/libtv/anim_haoyu_idle.webp';
 import animHaoyuCorrect from './assets/chars/libtv/anim_haoyu_correct.webp';
-import momImg from './assets/chars/mom.png';
-import dadImg from './assets/chars/dad.png';
+import momImg from './assets/chars/mom_front.webp';
+import dadImg from './assets/chars/dad_front.webp';
 
 export interface CharacterDef {
   id: CharacterId;

@@ -94,16 +94,16 @@ export function mountDefenseGame(root: HTMLElement, rt: GameRuntime): () => void
         </div>
         <div class="game-stage">
           <div class="defense-lane">
-            <div style="font-size:38px">🏰</div>
-            <div style="flex:1;margin:0 16px;position:relative;height:44px;background:rgba(255,255,255,0.65);border-radius:999px;display:flex;align-items:center">
-              <div style="position:absolute;right:${enemyProgress}%;font-size:34px;transition:right 0.2s linear">👾</div>
+            <div style="font-size:clamp(42px,4.5vw,56px)">🏰</div>
+            <div style="flex:1;margin:0 20px;position:relative;height:56px;background:rgba(255,255,255,0.72);border-radius:999px;display:flex;align-items:center">
+              <div style="position:absolute;right:${enemyProgress}%;font-size:clamp(38px,4vw,50px);transition:right 0.2s linear">👾</div>
             </div>
             <button class="btn btn-ghost" id="btn-speak">🔊 听发音</button>
           </div>
 
-          <div class="panel" style="margin-top:14px;text-align:center">
-            <div style="color:#64748b;font-size:14px">拼写以下中文对应的英文单词击退怪物：</div>
-            <div style="font-size:26px;font-weight:800;color:#b45309;margin-top:4px">${escapeHtml(item.meaning)}</div>
+          <div class="panel" style="text-align:center">
+            <div style="color:#64748b;font-size:clamp(16px,1.6vw,20px);font-weight:700">拼写以下中文对应的英文单词击退怪物：</div>
+            <div style="font-size:clamp(28px,3.2vw,40px);font-weight:900;color:#b45309;margin-top:6px">${escapeHtml(item.meaning)}</div>
 
             <div class="spelling-boxes">
               ${word
